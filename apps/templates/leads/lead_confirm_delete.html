@@ -1,0 +1,34 @@
+<section aria-labelledby="delete-lead-title" class="lead-delete-modal">
+    <div class="lead-delete-modal__icon">
+        <i class="ti ti-trash"></i>
+    </div>
+    <p class="lead-delete-modal__eyebrow">PERMANENT ACTION</p>
+    <h1 id="delete-lead-title">Delete this lead?</h1>
+    <p class="lead-delete-modal__intro">
+        Are you sure you want to delete this lead?
+        This action cannot be undone.
+    </p>
+    <dl class="lead-delete-modal__summary">
+        <div>
+            <dt>Lead Name</dt>
+            <dd>{{ lead.contact.full_name }}</dd>
+        </div>
+        <div>
+            <dt>Associated Trip</dt>
+            <dd>{{ lead.trip.name }}</dd>
+        </div>
+    </dl>
+    <div class="lead-delete-modal__warning">
+        <i class="ti ti-alert-triangle"></i>
+        <p><strong>Important:</strong>
+            All associated interactions, status history, and
+            phone verification records will also be permanently deleted.
+        </p>
+    </div>
+
+    <form action="{% url 'leads:lead_delete' pk=lead.pk %}" class="lead-delete-modal__actions" method="post">
+        {% csrf_token %}
+        <a class="lead-delete-modal__cancel" href="{% url 'leads:lead_detail' lead.pk %}" up-dismiss>Cancel</a>
+        <button class="lead-delete-modal__confirm" type="submit"><i class="ti ti-trash"></i>Delete Lead</button>
+    </form>
+</section>

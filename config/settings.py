@@ -70,7 +70,9 @@ DJANGO_APPS = [
     'django.contrib.postgres',
 ]
 
-THIRD_PARTY_APPS = []
+THIRD_PARTY_APPS = [
+    "dynamic_preferences",
+]
 
 LOCAL_APPS = [
     "apps.users",

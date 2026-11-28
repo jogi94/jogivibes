@@ -49,6 +49,7 @@
                     <th>Interest</th>
                     <th>Assigned To</th>
                     <th>Next Follow-up</th>
+                    <th>Action</th>
                 </tr>
             </thead>
             <tbody>
@@ -68,6 +69,13 @@
                         <td>{{ lead.get_interest_level_display }}</td>
                         <td>{{ lead.assigned_to|default:"Unassigned" }}</td>
                         <td>{{ lead.next_follow_up_date|default:"—" }}</td>
+                        <td>
+                            {% if can_delete_lead %}
+                            <a class="lead-filters" href="{% url 'leads:lead_delete' pk=lead.pk %}" type="button"
+                               up-layer="new" up-size="small"
+                               up-target=".lead-delete-modal">Delete Lead</a>
+                            {% endif %}
+                        </td>
                     </tr>
                 {% empty %}
                     <tr><td colspan="6">No leads found.</td></tr>

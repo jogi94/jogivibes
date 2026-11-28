@@ -1,7 +1,9 @@
 from datetime import date
 from django.db.models import Q
+from django.db import transaction
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
-from django.views.generic import ListView, DetailView, FormView, TemplateView
+from django.views.generic import ListView, DetailView, FormView, TemplateView, DeleteView
+from dynamic_preferences.registries import global_preferences_registry
 from apps.trips.models import Trip
 from apps.leads.models import Lead, Contact
 from apps.leads.permissions import get_accessible_leads, get_accessible_lead
@@ -24,6 +26,12 @@ from apps.leads.services import (
     verify_lead_phone_otp,
 )
 from django.core.exceptions import ImproperlyConfigured
+
+
+def superuser_lead_deletion_enabled():
+    """Return whether the global lead-deletion safeguard is enabled."""
+    global_preferences = global_preferences_registry.manager()
+    return global_preferences["leads__allow_superuser_lead_deletion"]
 
 
 
@@ -85,6 +93,9 @@ class LeadListView(LoginRequiredMixin, ListView):
         context["selected_month"] = self.request.GET.get("month", "")
         context["status_choices"] = Lead._meta.get_field("status").choices
         context["trips"] = Trip.objects.order_by("name")
+        context["can_delete_lead"] = (
+                self.request.user.is_superuser and superuser_lead_deletion_enabled()
+        )
         return context
 
 
@@ -106,6 +117,28 @@ class LeadDetailView(LoginRequiredMixin, DetailView):
         context["interactions"] = self.object.interactions.select_related("created_by").order_by("-interaction_date")
         context["status_history"] = self.object.status_history.select_related("changed_by").order_by("-changed_at")
         return context
+
+
+class LeadDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
+    model = Lead
+    template_name = "leads/lead_confirm_delete.html"
+    context_object_name = "lead"
+    success_url = reverse_lazy("leads:lead_list")
+
+    def get_object(self, queryset=None):
+        return get_accessible_lead(self.request.user, self.kwargs["pk"])
+
+    def test_func(self):
+        return (
+            self.request.user.is_superuser
+            and superuser_lead_deletion_enabled()
+        )
+
+    def form_valid(self, form):
+        with transaction.atomic():
+            self.object.interactions.all().delete()
+            self.object.status_history.all().delete()
+            return super().form_valid(form)
 
 
 

@@ -17,12 +17,14 @@
             <a href="{% url 'leads:lead_list' %}" class="lead-back-link">
                 <i class="ti ti-arrow-left"></i> Back to Leads
             </a>
-            <h1>{{ lead.contact.full_name }}</h1>
+            <div class="lead-title-row">
+                <h1>{{ lead.contact.full_name }}</h1>
+                <span class="lead-status">
+                    {{ lead.get_status_display }}
+                </span>
+            </div>
             <p>{{ lead.trip.name }}</p>
         </div>
-        <span class="lead-status">
-            {{ lead.get_status_display }}
-        </span>
     </div>
     <div class="lead-detail-grid">
         <!-- Lead information -->

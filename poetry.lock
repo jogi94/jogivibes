@@ -38,6 +38,22 @@ argon2 = ["argon2-cffi (>=23.1.0)"]
 bcrypt = ["bcrypt (>=4.1.1)"]
 
 [[package]]
+name = "django-dynamic-preferences"
+version = "1.17.0"
+description = "Dynamic global and instance settings for your django project"
+optional = false
+python-versions = "*"
+groups = ["main"]
+files = [
+    {file = "django_dynamic_preferences-1.17.0-py2.py3-none-any.whl", hash = "sha256:1f7111e01235b6273a4038783d92a8bf2826cb4eee7e324779b2dc76e3e00b06"},
+    {file = "django_dynamic_preferences-1.17.0.tar.gz", hash = "sha256:c13520107d13c696997a237f8e7731cef93642837d523b95863a40115f7f2d8f"},
+]
+
+[package.dependencies]
+django = ">=4.2"
+persisting_theory = "1.0"
+
+[[package]]
 name = "gunicorn"
 version = "27.0.1"
 description = "WSGI HTTP Server for UNIX"
@@ -56,6 +72,18 @@ http2 = ["h2 (>=4.4.1)"]
 setproctitle = ["setproctitle"]
 testing = ["coverage", "gevent (>=24.10.1)", "h2 (>=4.4.1)", "httpx[http2] (>=0.23.0)", "inotify (>=0.2.10) ; sys_platform == \"linux\"", "packaging", "pytest (>=9.0.3)", "pytest-asyncio", "pytest-cov", "uvloop (>=0.19.0) ; platform_python_implementation != \"PyPy\""]
 tornado = ["tornado (>=6.5.7)"]
+
+[[package]]
+name = "persisting-theory"
+version = "1.0"
+description = "Registries that can autodiscover values accross your project apps"
+optional = false
+python-versions = "*"
+groups = ["main"]
+files = [
+    {file = "persisting-theory-1.0.tar.gz", hash = "sha256:0f840fa22247bcaa514094da7f3b26c602359429ab12d2cd88be06b49a336290"},
+    {file = "persisting_theory-1.0-py3-none-any.whl", hash = "sha256:73fe3ba1ea7ab67632a1c292fc5c9fa6d3ebfd0e2ad74defa56e316abf3c8d21"},
+]
 
 [[package]]
 name = "phonenumbers"
@@ -336,4 +364,4 @@ brotli = ["brotli"]
 [metadata]
 lock-version = "2.1"
 python-versions = "^3.12"
-content-hash = "604896bf7d9e3e599497b14709b1bd69a6d77d3cb7136fb3a3494205d5bbe18d"
+content-hash = "dcc51deda3131edf893af52b8ef5ed4344e2b650d6b0bba4421cde765a438c44"

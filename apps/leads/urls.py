@@ -1,5 +1,6 @@
 from django.urls import path
 from apps.leads.views import (LeadListView, LeadDetailView,
+                              LeadDeleteView,
                               PublicEnquiryView,
                               EnquiryPhoneVerificationView,
                               EnquiryPhoneUpdateView,
@@ -14,6 +15,7 @@ app_name = "leads"
 urlpatterns = [
     path("", LeadListView.as_view(), name="lead_list"),
     path("<int:pk>/", LeadDetailView.as_view(), name="lead_detail"),
+    path("<int:pk>/delete/", LeadDeleteView.as_view(), name="lead_delete"),
     path("<int:pk>/interactions/", LeadInteractionCreateView.as_view(), name="interaction_create"),
     # Public enquiry
     path("enquiry/", PublicEnquiryView.as_view(), name="leads_enquiry"),
