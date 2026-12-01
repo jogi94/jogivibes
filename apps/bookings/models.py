@@ -20,6 +20,7 @@ from apps.trips.models.trip import Trip
 
 class TripSchedule(TrackedModel):
     trip = models.ForeignKey(Trip, on_delete=models.PROTECT, related_name="schedules")
+    joining_point = models.CharField(max_length=100, blank=True)
     capacity = models.PositiveIntegerField(default=25)
     start_date = models.DateField()
     end_date = models.DateField()
