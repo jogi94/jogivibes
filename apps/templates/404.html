@@ -1,14 +1,52 @@
-<!doctype html>
+
+{% load static %}
+<!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Page not found | Jogi Vibes</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Page Not Found | Jogi Vibes</title>
+    <meta name="robots" content="noindex, nofollow">
+    <!-- Tabler Icons -->
+    <link rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+    <!-- Custom 404 CSS -->
+    <link rel="stylesheet" href="{% static 'core/css/error.css' %}">
 </head>
 <body>
-    <main>
-        <h1>Page not found</h1>
-        <p>This page is not available.</p>
-    </main>
+<section class="error-page error-page--404">
+    <div class="error-page__background">
+        <div class="error-page__mountain error-page__mountain--back"></div>
+        <div class="error-page__mountain error-page__mountain--front"></div>
+    </div>
+    <div class="error-page__content">
+        <a href="{% url 'home' %}" class="error-page__brand">
+            JOGI<span>VIBES</span>
+        </a>
+        <span class="error-page__eyebrow">
+            LOST IN THE MOUNTAINS?
+        </span>
+        <h1 class="error-page__code">404</h1>
+        <h2>Looks like you've wandered off the trail.</h2>
+        <p>
+            The page you're looking for may have moved,
+            disappeared, or never existed.
+            Don't worry, every great journey has a way back.
+        </p>
+        <div class="error-page__actions">
+            <a class="error-page__home" href="{% url 'home' %}">
+                <i class="ti ti-home"></i>
+                Back to Home
+            </a>
+            <a class="error-page__back" href="javascript:history.back()">
+                <i class="ti ti-arrow-left"></i>
+                Go Back
+            </a>
+        </div>
+        <span class="error-page__footer">
+            JOGI VIBES <span>·</span> FIND YOUR NEXT ADVENTURE
+        </span>
+    </div>
+</section>
 </body>
 </html>
