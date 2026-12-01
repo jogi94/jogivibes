@@ -27,7 +27,7 @@
                 {% if field.is_hidden %}
                     {{ field }}
                 {% else %}
-                <div class="lead-form-field">
+                <div class="lead-form-field"{% if field.name == 'preferred_schedule' %} id="departure-date-field"{% if not form.preferred_departure_month.value %} hidden{% endif %}{% endif %}>
                     <label for="{{ field.id_for_label }}">
                         {{ field.label }}
                         {% if field.field.required %}*{% endif %}
@@ -53,5 +53,7 @@
     </div>
 </section>
 
+{{ departure_schedules|json_script:"departure-schedules" }}
+<script src="{% static 'core/js/enquiry-schedules.js' %}" defer></script>
 </body>
 </html>

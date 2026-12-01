@@ -5,6 +5,7 @@ from apps.leads.models import (
     Contact,
     Lead,
     LeadInteraction,
+    LeadPhoneOTP,
     LeadStatusHistory,
 )
 from apps.leads.permissions import (
@@ -179,6 +180,30 @@ class LeadStatusHistoryAdmin(admin.ModelAdmin):
         "changed_at",
         "reason"
     )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(LeadPhoneOTP)
+class LeadPhoneOTPAdmin(admin.ModelAdmin):
+    list_display = ("lead", "phone_number", "created_by", "created", "expires_at", "consumed_at", "attempt_count")
+    list_select_related = ("lead", "lead__contact", "lead__trip", "created_by")
+    readonly_fields = ("lead", "phone_number", "verification_sid", "created_by", "created", "expires_at", "consumed_at", "attempt_count")
+    search_fields = ("phone_number", "lead__contact__full_name")
+    ordering = ("-created",)
+
+    def has_module_permission(self, request):
+        return request.user.is_active and request.user.is_superuser
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_active and request.user.is_superuser
 
     def has_add_permission(self, request):
         return False

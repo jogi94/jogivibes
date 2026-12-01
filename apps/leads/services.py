@@ -386,7 +386,7 @@ def verify_lead_phone_otp(*, user, lead, phone_number, code):
 
 
 def create_public_enquiry(*, user, full_name, phone_number, trip, group_size=1,
-    email="", city="", preferred_departure_month=None, message=""):
+    email="", city="", preferred_departure_month=None, preferred_schedule=None, message=""):
     """
     Create an enquiry and record the staff member who entered it.
     """
@@ -422,5 +422,9 @@ def create_public_enquiry(*, user, full_name, phone_number, trip, group_size=1,
             phone_verified=False,
             verified_phone_number="",
             preferred_departure_month=preferred_departure_month,
+            preferred_schedule=preferred_schedule,
+            preferred_departure_date=(
+                preferred_schedule.start_date if preferred_schedule else None
+            ),
             notes=message,
         )

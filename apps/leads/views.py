@@ -7,6 +7,7 @@ from dynamic_preferences.registries import global_preferences_registry
 from apps.trips.models import Trip
 from apps.leads.models import Lead, Contact
 from apps.leads.permissions import get_accessible_leads, get_accessible_lead
+from apps.leads.selectors import get_enquiry_departure_schedules
 from django.core.exceptions import ValidationError
 from django.urls import reverse, reverse_lazy
 from django.shortcuts import redirect
@@ -179,6 +180,11 @@ class PublicEnquiryView(LoginRequiredMixin, UserPassesTestMixin, FormView):
 
     def test_func(self):
         return self.request.user.is_staff
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["departure_schedules"] = get_enquiry_departure_schedules()
+        return context
 
     def form_valid(self, form):
         if not form.cleaned_data.get("website"):
