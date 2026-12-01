@@ -8,7 +8,8 @@
 
         <ul class="mobile-navigation__list">
 
-            {% for group in navigation.groups %}
+            {% for group in public_menu %}
+                {% if 'submenu' in group %}
                 {% if group.items %}
                     <li class="mobile-navigation__item">
 
@@ -31,26 +32,31 @@
                         </details>
 
                     </li>
+                {% else %}
+                    <li class="mobile-navigation__item">
+                        <a href="{{ group.url }}">{{ group.label }}</a>
+                    </li>
+                {% endif %}
                 {% endif %}
             {% endfor %}
 
-            {% for link in navigation.links %}
+            {% for link in public_menu %}
+                {% if 'submenu' not in link %}
                 <li class="mobile-navigation__item">
                     <a href="{{ link.url }}">
                         {{ link.label }}
                     </a>
                 </li>
+                {% endif %}
             {% endfor %}
 
             <li class="mobile-navigation__item mobile-navigation__item--cta">
                 <a
-                    href="{{ navigation.cta.url }}"
-                    {% if navigation.cta.external %}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                    {% endif %}
+                    href="https://wa.me/918527003014"
+                    target="_blank"
+                    rel="noopener noreferrer"
                 >
-                    {{ navigation.cta.label }}
+                    WhatsApp
                 </a>
             </li>
 

@@ -1,3 +1,5 @@
+{% load dashboard_navigation %}
+{% get_menu "PUBLIC_MENU" as public_menu %}
 <header class="site-header{% if light_navigation %} site-header--light{% endif %}">
     <nav class="site-navbar" aria-label="Primary navigation">
 
@@ -6,10 +8,10 @@
             <!-- Brand -->
             <a
                 class="site-navbar__brand"
-                href="{{ navigation.brand.url }}"
-                aria-label="{{ navigation.brand.label }}"
+                href="{% url 'home' %}"
+                aria-label="JOGI VIBES"
             >
-                {{ navigation.brand.label }}
+                JOGI VIBES
             </a>
 
             <!-- Desktop navigation -->
@@ -17,7 +19,8 @@
 
                 <ul class="desktop-navigation__list">
 
-                    {% for group in navigation.groups %}
+                    {% for group in public_menu %}
+                    {% if 'submenu' in group %}
                     {% if group.items %}
                         <li class="desktop-navigation__item desktop-navigation__item--dropdown">
 
@@ -51,15 +54,22 @@
                             </ul>
 
                         </li>
+                    {% else %}
+                        <li class="desktop-navigation__item">
+                            <a href="{{ group.url }}">{{ group.label }}</a>
+                        </li>
+                    {% endif %}
                     {% endif %}
                 {% endfor %}
 
-                    {% for link in navigation.links %}
+                    {% for link in public_menu %}
+                        {% if 'submenu' not in link %}
                         <li class="desktop-navigation__item">
                             <a href="{{ link.url }}">
                                 {{ link.label }}
                             </a>
                         </li>
+                        {% endif %}
                     {% endfor %}
 
                 </ul>
