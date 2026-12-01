@@ -32,7 +32,7 @@ MENUS = {
         },
         {
             "label": "About",
-            "url": "/#about"
+            "url_name": "about"
         },
         {
             "label": "Safety",
@@ -44,7 +44,7 @@ MENUS = {
         },
         {
             "label": "Contact",
-            "url": "/#contact"
+            "url_name": "contact"
         },
         {
             "label": "Dashboard",

@@ -6,6 +6,7 @@ from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib.auth import views as auth_views
+from django.views.generic import TemplateView
 from apps.core.views import HomeView, DashboardView
 
 
@@ -23,6 +24,8 @@ urlpatterns = [
         name="logout",
     ),
     path("", HomeView.as_view(), name="home"),
+    path("about/", TemplateView.as_view(template_name="core/coming_soon.html", extra_context={"page_title": "About", "light_navigation": True}), name="about"),
+    path("contact/", TemplateView.as_view(template_name="core/coming_soon.html", extra_context={"page_title": "Contact", "light_navigation": True}), name="contact"),
     path("dashboard/", DashboardView.as_view(), name="dashboard"),
     path("trips/", include("apps.trips.urls", namespace="trips")),
 ]

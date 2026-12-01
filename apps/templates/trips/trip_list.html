@@ -13,6 +13,7 @@
 
     <!-- Page heading -->
     <div class="trips-header">
+        {% if trips%}
         <div>
             <span class="section-eyebrow">EXPLORE WITH JOGI VIBES</span>
             <h1>Find Your Next <span>Adventure.</span></h1>
@@ -21,6 +22,7 @@
                 and unforgettable experiences.
             </p>
         </div>
+        {% endif %}
 
         {% if user.is_staff %}
         <a class="create-trip-btn" href="{% url 'trips:trip_create' %}"><span>+</span> Create Trip</a>
