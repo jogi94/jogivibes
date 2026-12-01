@@ -11,6 +11,7 @@ from apps.leads.selectors import get_enquiry_departure_schedules
 from django.core.exceptions import ValidationError
 from django.urls import reverse, reverse_lazy
 from django.shortcuts import redirect
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from apps.leads.forms import (
     LeadInteractionForm,
@@ -305,6 +306,15 @@ class EnquiryPhoneUpdateView(LoginRequiredMixin, UserPassesTestMixin, FormView):
 
 class PublicEnquirySuccessView(TemplateView):
     template_name = "leads/enquiry_success.html"
+
+    def dispatch(self, request, *args, **kwargs):
+
+        self.phone_verified = request.session.pop(
+            "lead_enquiry_phone_verified", False
+        )
+        if not self.phone_verified:
+            raise Http404("Enquiry success page not found.")
+        return super().dispatch(request, *args, **kwargs)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

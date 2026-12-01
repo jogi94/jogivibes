@@ -3,7 +3,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Title</title>
+    <title>Public Enquiry</title>
     <link rel="stylesheet" href="{% static 'core/css/leads.css' %}">
     <link rel="stylesheet" href="{% static 'core/css/travel-background.css' %}">
 </head>
@@ -14,6 +14,8 @@
     <div class="public-enquiry-container">
         <header class="public-enquiry-header">
             <span class="enquiry-eyebrow">JOGI VIBES · HIMALAYAN ADVENTURES</span>
+            <button><a class="dashboard-nav-link" href="{% url 'leads:lead_list' %}">
+                <i class="ati ti-arrow-right"></i>Back</a></button>
             <h1>Let's Plan Your Next Adventure</h1>
             <p>
                 A Jogi Vibes team member is recording this enquiry on the traveller’s behalf.
