@@ -4,15 +4,16 @@ from django.db import models, transaction
 from django.utils import timezone
 
 from apps.bookings.enums import WaitlistEntryStatus, WaitlistOfferStatus
-from apps.bookings.models import TripSchedule, WaitlistEntry, WaitlistOffer
+from apps.bookings.models import WaitlistEntry, WaitlistOffer
 from apps.bookings.services.availability import get_schedule_availability
+from apps.bookings.services.capacity_lock import lock_schedule_capacity
 
 DEFAULT_OFFER_DURATION = timedelta(minutes=15)
 
 
 @transaction.atomic
 def create_waitlist_offer(*, schedule_id, expires_at=None, duration=None):
-    schedule = TripSchedule.objects.select_for_update().get(pk=schedule_id)
+    schedule = lock_schedule_capacity(schedule_id)
     availability = get_schedule_availability(schedule.id)
     if availability.available_quantity <= 0:
         return None

@@ -3,12 +3,13 @@ from django.utils import timezone
 
 from apps.bookings.enums import BookingHoldStatus
 from apps.bookings.models import BookingHold
+from apps.bookings.services.capacity_lock import lock_schedule_capacity
 
 
 @transaction.atomic
 def release_hold(*, hold_id):
     hold_ref = BookingHold.objects.select_related("trip_schedule").get(pk=hold_id)
-    schedule = type(hold_ref.trip_schedule).objects.select_for_update().get(pk=hold_ref.trip_schedule_id)
+    lock_schedule_capacity(hold_ref.trip_schedule_id)
     hold = BookingHold.objects.select_for_update().get(pk=hold_id)
 
     if hold.status != BookingHoldStatus.ACTIVE:
@@ -23,7 +24,7 @@ def release_hold(*, hold_id):
 @transaction.atomic
 def expire_hold(*, hold_id):
     hold_ref = BookingHold.objects.select_related("trip_schedule").get(pk=hold_id)
-    schedule = type(hold_ref.trip_schedule).objects.select_for_update().get(pk=hold_ref.trip_schedule_id)
+    lock_schedule_capacity(hold_ref.trip_schedule_id)
     hold = BookingHold.objects.select_for_update().get(pk=hold_id)
 
     if hold.status != BookingHoldStatus.ACTIVE:

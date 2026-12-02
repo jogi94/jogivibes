@@ -3,6 +3,7 @@ from django.utils import timezone
 
 from apps.bookings.enums import WaitlistOfferStatus
 from apps.bookings.models import WaitlistOffer
+from apps.bookings.services.capacity_lock import lock_schedule_capacity
 
 
 @transaction.atomic
@@ -12,10 +13,7 @@ def expire_waitlist_offer(*, offer_id):
         .select_related("waitlist_entry__trip_schedule")
         .get(pk=offer_id)
     )
-    schedule_model = offer_ref.waitlist_entry.trip_schedule.__class__
-    schedule = schedule_model.objects.select_for_update().get(
-        pk=offer_ref.waitlist_entry.trip_schedule_id
-    )
+    lock_schedule_capacity(offer_ref.waitlist_entry.trip_schedule_id)
     offer = WaitlistOffer.objects.select_for_update().get(pk=offer_id)
 
     if offer.status != WaitlistOfferStatus.PENDING:
@@ -35,10 +33,7 @@ def decline_waitlist_offer(*, offer_id):
         .select_related("waitlist_entry__trip_schedule")
         .get(pk=offer_id)
     )
-    schedule_model = offer_ref.waitlist_entry.trip_schedule.__class__
-    schedule = schedule_model.objects.select_for_update().get(
-        pk=offer_ref.waitlist_entry.trip_schedule_id
-    )
+    lock_schedule_capacity(offer_ref.waitlist_entry.trip_schedule_id)
     offer = WaitlistOffer.objects.select_for_update().get(pk=offer_id)
 
     if offer.status != WaitlistOfferStatus.PENDING:

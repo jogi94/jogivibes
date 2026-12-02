@@ -3,6 +3,7 @@ from django.utils import timezone
 
 from apps.bookings.enums import WaitlistEntryStatus, WaitlistOfferStatus
 from apps.bookings.models import WaitlistEntry, WaitlistOffer
+from apps.bookings.services.capacity_lock import lock_schedule_capacity
 
 
 @transaction.atomic
@@ -13,10 +14,7 @@ def cancel_waitlist_entry(*, entry_id):
         .get(pk=entry_id)
     )
 
-    schedule_model = entry_ref.trip_schedule.__class__
-    schedule_model.objects.select_for_update().get(
-        pk=entry_ref.trip_schedule_id
-    )
+    lock_schedule_capacity(entry_ref.trip_schedule_id)
 
     entry = WaitlistEntry.objects.select_for_update().get(pk=entry_id)
 

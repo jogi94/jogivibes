@@ -1,8 +1,9 @@
 from django.db import transaction
 
 from apps.bookings.enums import BookingHoldStatus, BookingStatus, WaitlistOfferStatus
-from apps.bookings.models import CapacityOverride, TripSchedule
+from apps.bookings.models import CapacityOverride
 from apps.bookings.services.availability import get_schedule_availability
+from apps.bookings.services.capacity_lock import lock_schedule_capacity
 
 
 @transaction.atomic
@@ -10,7 +11,9 @@ def override_capacity(*, schedule_id, new_capacity, reason, created_by):
     if new_capacity <= 0:
         raise ValueError("new_capacity must be greater than zero.")
 
-    schedule = TripSchedule.objects.select_for_update().get(pk=schedule_id)
+    schedule = lock_schedule_capacity(schedule_id)
+    if schedule.capacity_pool_id:
+        raise ValueError("Shared pool capacity cannot be changed through a schedule override.")
     previous_capacity = schedule.capacity
     if previous_capacity == new_capacity:
         raise ValueError("new_capacity must differ from current capacity.")

@@ -3,6 +3,7 @@ from django.utils import timezone
 
 from apps.bookings.enums import BookingHoldStatus
 from apps.bookings.models import BookingHold
+from apps.bookings.services.capacity_lock import lock_schedule_capacity
 from apps.bookings.services.create_booking import _create_confirmed_booking_locked
 
 
@@ -17,8 +18,7 @@ def convert_hold_to_booking(
     created_by=None,
 ):
     hold_ref = BookingHold.objects.select_related("trip_schedule").get(pk=hold_id)
-    schedule_model = hold_ref.trip_schedule.__class__
-    schedule = schedule_model.objects.select_for_update().get(pk=hold_ref.trip_schedule_id)
+    schedule = lock_schedule_capacity(hold_ref.trip_schedule_id)
     hold = BookingHold.objects.select_for_update().get(pk=hold_id)
 
     if hold.status != BookingHoldStatus.ACTIVE:

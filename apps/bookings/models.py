@@ -18,9 +18,28 @@ from apps.core.models import TimeStampedModel, TrackedModel
 from apps.trips.models.trip import Trip
 
 
+class CapacityPool(TrackedModel):
+    """A seat limit shared by schedules for the same trip."""
+
+    trip = models.ForeignKey(Trip, on_delete=models.PROTECT, related_name="capacity_pools")
+    name = models.CharField(max_length=150)
+    capacity = models.PositiveIntegerField()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(capacity__gt=0), name="capacity_pool_capacity_gt_zero")
+        ]
+
+    def __str__(self):
+        return f"{self.trip.name} - {self.name}"
+
+
 class TripSchedule(TrackedModel):
     trip = models.ForeignKey(Trip, on_delete=models.PROTECT, related_name="schedules")
     joining_point = models.CharField(max_length=100, blank=True)
+    capacity_pool = models.ForeignKey(
+        CapacityPool, on_delete=models.PROTECT, null=True, blank=True, related_name="schedules"
+    )
     capacity = models.PositiveIntegerField(default=25)
     start_date = models.DateField()
     end_date = models.DateField()
@@ -43,6 +62,11 @@ class TripSchedule(TrackedModel):
             models.Index(fields=["trip", "start_date"], name="trip_schedule_trip_start_idx"),
             models.Index(fields=["status", "start_date"], name="trip_schedule_status_start_idx"),
         ]
+
+    def clean(self):
+        super().clean()
+        if self.capacity_pool_id and self.trip_id and self.capacity_pool.trip_id != self.trip_id:
+            raise ValidationError({"capacity_pool": "The capacity pool must belong to the same trip."})
 
     def __str__(self):
         return f"{self.trip.name} - {self.start_date}"

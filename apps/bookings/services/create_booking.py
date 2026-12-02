@@ -3,8 +3,9 @@ from decimal import Decimal
 from django.db import transaction
 
 from apps.bookings.enums import BookingStatus
-from apps.bookings.models import Booking, TripSchedule
+from apps.bookings.models import Booking
 from apps.bookings.services.availability import get_schedule_availability
+from apps.bookings.services.capacity_lock import lock_schedule_capacity
 
 
 class CapacityError(Exception):
@@ -81,7 +82,7 @@ def create_booking(
     adjustment_amount=Decimal("0"),
     created_by=None,
 ):
-    schedule = TripSchedule.objects.select_for_update().get(pk=schedule_id)
+    schedule = lock_schedule_capacity(schedule_id)
     return _create_confirmed_booking_locked(
         schedule=schedule,
         booked_by=booked_by,

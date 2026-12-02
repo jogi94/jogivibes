@@ -4,8 +4,9 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.bookings.enums import BookingHoldStatus
-from apps.bookings.models import BookingHold, TripSchedule
+from apps.bookings.models import BookingHold
 from apps.bookings.services.availability import get_schedule_availability
+from apps.bookings.services.capacity_lock import lock_schedule_capacity
 from apps.bookings.services.create_booking import CapacityError
 
 DEFAULT_HOLD_DURATION = timedelta(minutes=15)
@@ -16,7 +17,7 @@ def create_hold(*, schedule_id, quantity, created_by, expires_at=None, duration=
     if quantity <= 0:
         raise ValueError("quantity must be greater than zero.")
 
-    schedule = TripSchedule.objects.select_for_update().get(pk=schedule_id)
+    schedule = lock_schedule_capacity(schedule_id)
     availability = get_schedule_availability(schedule.id)
     if quantity > availability.available_quantity:
         raise CapacityError("Insufficient capacity for this hold.")
