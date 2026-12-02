@@ -410,6 +410,12 @@ def create_public_enquiry(*, user, full_name, phone_number, trip, group_size=1,
             if city:
                 contact.city = city
             contact.save()
+        email_verified = bool(contact.email) and Lead.objects.filter(
+            contact=contact, email_verified=True, verified_email=contact.email
+        ).exists()
+        phone_verified = Lead.objects.filter(
+            contact=contact, phone_verified=True, verified_phone_number=contact.phone_number
+        ).exists()
         return Lead.objects.create(
             created_by=user,
             modified_by=user,
@@ -419,8 +425,10 @@ def create_public_enquiry(*, user, full_name, phone_number, trip, group_size=1,
             source=AcquisitionSource.WEBSITE,
             status=LeadStatus.NEW,
             interest_level=LeadInterestLevel.WARM,
-            phone_verified=False,
-            verified_phone_number="",
+            phone_verified=phone_verified,
+            verified_phone_number=contact.phone_number if phone_verified else "",
+            email_verified=email_verified,
+            verified_email=contact.email if email_verified else "",
             preferred_departure_month=preferred_departure_month,
             preferred_schedule=preferred_schedule,
             preferred_departure_date=(

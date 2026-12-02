@@ -9,6 +9,9 @@
 
 {% block dashboard_content %}
 <div class="lead-page">
+    {% for message in messages %}
+        <p role="status">{{ message }}</p>
+    {% endfor %}
     <div class="lead-page-header">
         <div>
             <h1>Leads</h1>

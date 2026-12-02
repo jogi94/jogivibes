@@ -70,6 +70,27 @@ class EmailVerificationTests(TestCase):
         contact.save()
         self.assertEqual(Client().post(new_path).status_code, 400)
 
+    def test_repeat_enquiry_reuses_matching_verified_email(self):
+        self.client.post(reverse("leads:leads_enquiry"), self.data)
+        path = mail.outbox[-1].body.split("https://staging.example.com", 1)[1].split()[0]
+        self.assertEqual(Client().post(path).status_code, 200)
+        response = self.client.post(reverse("leads:leads_enquiry"), self.data)
+        self.assertRedirects(response, reverse("leads:lead_list"))
+        self.assertEqual(len(mail.outbox), 1)
+        new_lead = Lead.objects.order_by("-pk").first()
+        self.assertTrue(new_lead.email_verified)
+        self.assertEqual(new_lead.verified_email, "asha@example.com")
+        self.assertFalse(new_lead.phone_verified)
+
+    def test_different_email_needs_new_verification(self):
+        self.client.post(reverse("leads:leads_enquiry"), self.data)
+        path = mail.outbox[-1].body.split("https://staging.example.com", 1)[1].split()[0]
+        self.assertEqual(Client().post(path).status_code, 200)
+        self.data["email"] = "new@example.com"
+        self.client.post(reverse("leads:leads_enquiry"), self.data)
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertFalse(Lead.objects.order_by("-pk").first().email_verified)
+
     @patch("apps.leads.email_verification.send_mail", side_effect=OSError("unavailable"))
     def test_delivery_failure_keeps_unverified_enquiry(self, send):
         response = self.client.post(reverse("leads:leads_enquiry"), self.data)

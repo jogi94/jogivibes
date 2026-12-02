@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.http import Http404
+from django.urls import Resolver404, resolve
 
 
 class PublicEnquiryOnlyMiddleware:
@@ -22,6 +23,11 @@ class PublicEnquiryOnlyMiddleware:
             and not request.path.startswith("/leads/enquiry/email/confirm/")
             and not request.path.startswith(settings.STATIC_URL)
         ):
-            raise Http404("Page not found.")
+            try:
+                view = resolve(request.path_info).func
+            except Resolver404:
+                raise Http404("Page not found.")
+            if not hasattr(view, "login_url"):
+                raise Http404("Page not found.")
 
         return self.get_response(request)

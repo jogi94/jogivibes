@@ -1,6 +1,7 @@
 from datetime import date
 import logging
 from django.conf import settings
+from django.contrib import messages
 from django.core.cache import cache
 from django.db.models import Q
 from django.db import transaction
@@ -204,6 +205,9 @@ class PublicEnquiryView(LoginRequiredMixin, UserPassesTestMixin, FormView):
                 user=self.request.user,
                 **form.cleaned_data,
             )
+            if lead.email_verified:
+                messages.success(self.request, "Enquiry saved. This contact’s email was already verified.")
+                return redirect("leads:lead_list")
             try:
                 send_verification_email(lead)
                 self.request.session["lead_email_message"] = "Verification email sent."

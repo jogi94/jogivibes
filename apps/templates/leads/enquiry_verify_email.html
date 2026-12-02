@@ -7,10 +7,24 @@
     <title>Verify email | Jogi Vibes</title>
     <link rel="stylesheet" href="{% static 'core/css/leads.css' %}">
     <link rel="stylesheet" href="{% static 'core/css/travel-background.css' %}">
+    <style>
+        .email-check { min-height: 100vh; display: grid; place-items: center; padding: 28px; font-family: system-ui, sans-serif; }
+        .email-check .email-card { width: min(100%, 540px); padding: clamp(28px, 6vw, 48px); border-radius: 24px; background: #fff; box-shadow: 0 24px 70px rgba(7, 30, 24, .2); text-align: center; }
+        .email-icon { display: grid; place-items: center; width: 60px; height: 60px; margin: 0 auto 22px; border-radius: 50%; background: #e7f4ee; color: #16835c; font-size: 28px; font-weight: 700; }
+        .email-check .enquiry-eyebrow { color: #16835c; font: 700 12px/1.4 system-ui, sans-serif; letter-spacing: .12em; }
+        .email-check h1 { margin: 12px 0; color: #18362e; font: 700 clamp(26px, 4vw, 34px)/1.2 system-ui, sans-serif; }
+        .email-check p { color: #52645e; font: 400 15px/1.6 system-ui, sans-serif; }
+        .email-check #email-status { margin: 24px 0; padding: 12px; border-radius: 10px; background: #f0f7f3; color: #246a50; font-weight: 600; }
+        .email-check .public-enquiry-form button { width: 100%; padding: 13px 18px; border: 0; border-radius: 10px; background: #176c51; color: white; font: 600 15px system-ui, sans-serif; cursor: pointer; }
+        .email-actions { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-top: 24px; }
+        .email-actions a { padding: 11px 16px; border: 1px solid #cbded4; border-radius: 10px; color: #176c51; font-weight: 600; text-decoration: none; }
+        .email-actions a:first-child { background: #176c51; border-color: #176c51; color: #fff; }
+    </style>
 </head>
 <body>
-<section class="public-enquiry-page travel-background">
-    <div class="public-enquiry-container">
+<section class="public-enquiry-page travel-background email-check">
+    <div class="public-enquiry-container email-card">
+        <div class="email-icon" id="email-icon" aria-hidden="true">{% if lead.email_verified and lead.verified_email == lead.contact.email %}✓{% else %}✉{% endif %}</div>
         <header class="public-enquiry-header">
             <span class="enquiry-eyebrow">JOGI VIBES · EMAIL CHECK</span>
             <h1 id="email-heading">{% if lead.email_verified and lead.verified_email == lead.contact.email %}Email verified{% else %}Verify the enquirer’s email{% endif %}</h1>
@@ -26,7 +40,7 @@
             <button type="submit">Resend verification email</button>
         </form>
         {% endif %}
-        <p><a href="{% url 'leads:lead_detail' lead.pk %}">View enquiry</a> · <a href="{% url 'leads:leads_enquiry' %}">New enquiry</a></p>
+        <div class="email-actions"><a href="{% url 'leads:lead_list' %}">View enquiries</a><a href="{% url 'leads:leads_enquiry' %}">New enquiry</a></div>
     </div>
 </section>
 <script>
@@ -40,7 +54,8 @@
             if (response.ok && (await response.json()).verified) {
                 verified = true;
                 document.getElementById('email-heading').textContent = 'Email verified';
-                statusElement.textContent = 'Email verified.';
+                document.getElementById('email-icon').textContent = '✓';
+                statusElement.textContent = 'The enquirer has confirmed their email address.';
                 document.getElementById('email-instructions')?.remove();
                 document.getElementById('email-message')?.remove();
                 document.getElementById('email-resend')?.remove();
