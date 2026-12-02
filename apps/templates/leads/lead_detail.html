@@ -62,6 +62,10 @@
                     <dd>{{ lead.group_size }}</dd>
                 </div>
                 <div>
+                    <dt>Departure City</dt>
+                    <dd>{{ lead.preferred_schedule.joining_point|default:"—" }}</dd>
+                </div>
+                <div>
                     <dt>Preferred Departure Month</dt>
                     <dd>{{ lead.preferred_departure_month|date:"F Y"|default:"—" }}</dd>
                 </div>

@@ -7,6 +7,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const data = document.getElementById("departure-schedules");
     if (!trip || !joiningPoint || !month || !schedule || !dateField || !data) return;
 
+    const monthField = month.closest(".lead-form-field");
+    if (!monthField) return;
     const schedules = JSON.parse(data.textContent);
 
     function updateDates(selected = "") {
@@ -23,6 +25,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function updateMonths(selectedMonth = "", selectedSchedule = "") {
+        monthField.hidden = !joiningPoint.value;
+        month.disabled = !joiningPoint.value;
         const matches = schedules.filter(item => String(item.trip_id) === trip.value && item.joining_point === joiningPoint.value);
         const months = new Map();
         for (const item of matches) months.set(item.date.slice(0, 7), item.month_label);

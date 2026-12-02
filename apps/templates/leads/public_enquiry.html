@@ -29,7 +29,7 @@
                 {% if field.is_hidden %}
                     {{ field }}
                 {% else %}
-                <div class="lead-form-field"{% if field.name == 'preferred_schedule' %} id="departure-date-field"{% if not form.preferred_departure_month.value %} hidden{% endif %}{% endif %}>
+                <div class="lead-form-field"{% if field.name == 'preferred_departure_month' and not form.joining_point.value %} hidden{% endif %}{% if field.name == 'preferred_schedule' %} id="departure-date-field"{% if not form.preferred_departure_month.value %} hidden{% endif %}{% endif %}>
                     <label for="{{ field.id_for_label }}">
                         {{ field.label }}
                         {% if field.field.required %}*{% endif %}
