@@ -8,6 +8,7 @@ from apps.bookings.models import TripSchedule
 class TripScheduleAdmin(TrackedModelAdminMixin, admin.ModelAdmin):
     list_display = (
         "trip",
+        "joining_point",
         "start_date",
         "end_date",
         "capacity",
@@ -27,6 +28,7 @@ class TripScheduleAdmin(TrackedModelAdminMixin, admin.ModelAdmin):
             {
                 "fields": (
                     "trip",
+                    "joining_point",
                     "start_date",
                     "end_date",
                     "status",

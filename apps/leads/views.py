@@ -190,6 +190,7 @@ class PublicEnquiryView(LoginRequiredMixin, UserPassesTestMixin, FormView):
     def form_valid(self, form):
         if not form.cleaned_data.get("website"):
             form.cleaned_data.pop("website", None)
+            form.cleaned_data.pop("joining_point", None)
             lead = create_public_enquiry(
                 user=self.request.user,
                 **form.cleaned_data,

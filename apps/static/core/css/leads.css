@@ -375,6 +375,10 @@
     gap: 6px;
 }
 
+.lead-form-field[hidden] {
+    display: none;
+}
+
 .lead-form-field label {
     color: #475569;
     font-size: 13px;

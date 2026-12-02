@@ -11,7 +11,7 @@ from apps.leads.enums import (
     LeadStatus
 )
 from apps.leads.models import Contact
-from apps.leads.selectors import enquiry_departure_queryset
+from apps.leads.selectors import enquiry_joining_points, enquiry_schedules_for_trip
 from apps.trips.models import Trip
 from apps.trips.enums import TripStatus
 from apps.leads.utils import normalize_phone_number
@@ -55,6 +55,9 @@ class PublicEnquiryForm(forms.Form):
         }))
     trip = forms.ModelChoiceField(queryset=Trip.objects.none(), label="Interested Trip")
     group_size = forms.IntegerField(min_value=1, initial=1, label="Number of Travelers")
+    joining_point = forms.ChoiceField(
+        choices=[("", "Select a departure city")], label="Departure City"
+    )
     preferred_departure_month = forms.ChoiceField(
         choices=[("", "Select a month")], label="Preferred Departure Month"
     )
@@ -79,10 +82,15 @@ class PublicEnquiryForm(forms.Form):
         self.fields["trip"].queryset = Trip.objects.filter(
             status=TripStatus.PUBLISHED
         )
-        schedules = enquiry_departure_queryset().select_related("trip")
         trip_id = self.data.get("trip") if self.is_bound else self.initial.get("trip")
+        schedules = enquiry_schedules_for_trip(trip_id)
         if str(trip_id or "").isdigit():
-            schedules = schedules.filter(trip_id=trip_id)
+            self.fields["joining_point"].choices = [
+                ("", "Select a departure city"),
+                *((point, point) for point in enquiry_joining_points(schedules)),
+            ]
+            joining_point = self.data.get("joining_point") if self.is_bound else self.initial.get("joining_point")
+            schedules = schedules.filter(joining_point=joining_point) if joining_point else schedules.none()
             months = schedules.dates("start_date", "month")
             self.fields["preferred_departure_month"].choices = [
                 ("", "Select a month"),
