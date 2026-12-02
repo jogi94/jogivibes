@@ -255,13 +255,13 @@ class EnquiryEmailStatusView(LoginRequiredMixin, UserPassesTestMixin, View):
 class EnquiryEmailConfirmView(View):
     def get(self, request, token):
         response = render(request, "leads/enquiry_confirm_email.html", {"token": token})
-        response["Referrer-Policy"] = "no-referrer"
+        response["Referrer-Policy"] = "same-origin"
         return response
 
     def post(self, request, token):
         verified = verify_email_token(token)
         response = render(request, "leads/enquiry_confirm_email.html", {"result": True, "verified": verified}, status=200 if verified else 400)
-        response["Referrer-Policy"] = "no-referrer"
+        response["Referrer-Policy"] = "same-origin"
         return response
 
 

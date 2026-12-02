@@ -13,15 +13,19 @@
     <div class="public-enquiry-container">
         <header class="public-enquiry-header">
             <span class="enquiry-eyebrow">JOGI VIBES · EMAIL CHECK</span>
-            <h1>Verify the enquirer’s email</h1>
-            <p>Ask the enquirer to open the link sent to <strong>{{ lead.contact.email }}</strong> and confirm their address.</p>
+            <h1 id="email-heading">{% if lead.email_verified and lead.verified_email == lead.contact.email %}Email verified{% else %}Verify the enquirer’s email{% endif %}</h1>
+            {% if not lead.email_verified or lead.verified_email != lead.contact.email %}
+                <p id="email-instructions">Ask the enquirer to open the link sent to <strong>{{ lead.contact.email }}</strong> and confirm their address.</p>
+            {% endif %}
         </header>
-        {% if message %}<p class="enquiry-otp-status" role="status">{{ message }}</p>{% endif %}
+        {% if message and not lead.email_verified %}<p id="email-message" class="enquiry-otp-status" role="status">{{ message }}</p>{% endif %}
         <p id="email-status" role="status">{% if lead.email_verified and lead.verified_email == lead.contact.email %}Email verified.{% else %}Waiting for email verification…{% endif %}</p>
-        <form method="post" class="public-enquiry-form">
+        {% if not lead.email_verified or lead.verified_email != lead.contact.email %}
+        <form id="email-resend" method="post" class="public-enquiry-form">
             {% csrf_token %}
             <button type="submit">Resend verification email</button>
         </form>
+        {% endif %}
         <p><a href="{% url 'leads:lead_detail' lead.pk %}">View enquiry</a> · <a href="{% url 'leads:leads_enquiry' %}">New enquiry</a></p>
     </div>
 </section>
@@ -35,7 +39,11 @@
             const response = await fetch(statusUrl, {cache: 'no-store', credentials: 'same-origin'});
             if (response.ok && (await response.json()).verified) {
                 verified = true;
+                document.getElementById('email-heading').textContent = 'Email verified';
                 statusElement.textContent = 'Email verified.';
+                document.getElementById('email-instructions')?.remove();
+                document.getElementById('email-message')?.remove();
+                document.getElementById('email-resend')?.remove();
             }
         } catch (error) {
             statusElement.textContent = 'Unable to check status. Refresh this page to try again.';

@@ -39,15 +39,23 @@ class EmailVerificationTests(TestCase):
         self.assertEqual(mail.outbox[0].to, ["asha@example.com"])
         path = mail.outbox[0].body.split("https://staging.example.com", 1)[1].split()[0]
         visitor = Client(enforce_csrf_checks=True)
-        self.assertEqual(visitor.get(path).status_code, 200)
+        confirmation = visitor.get(path)
+        self.assertEqual(confirmation.status_code, 200)
+        self.assertEqual(confirmation["Referrer-Policy"], "same-origin")
+        self.assertContains(confirmation, 'name="referrer" content="same-origin"')
         lead.refresh_from_db()
         self.assertFalse(lead.email_verified)
         csrf = visitor.cookies["csrftoken"].value
-        self.assertEqual(visitor.post(path, {"csrfmiddlewaretoken": csrf}).status_code, 200)
+        self.assertEqual(visitor.post(path, {"csrfmiddlewaretoken": csrf}, HTTP_ORIGIN="https://other.example").status_code, 403)
+        self.assertEqual(visitor.post(path, {"csrfmiddlewaretoken": csrf}, HTTP_ORIGIN="http://testserver").status_code, 200)
         lead.refresh_from_db()
         self.assertTrue(lead.email_verified)
         self.assertFalse(lead.phone_verified)
         self.assertTrue(self.client.get(reverse("leads:enquiry_email_status", kwargs={"pk": lead.pk})).json()["verified"])
+        waiting = self.client.get(reverse("leads:enquiry_email_waiting", kwargs={"pk": lead.pk}))
+        self.assertContains(waiting, "Email verified")
+        self.assertNotContains(waiting, "Resend verification email")
+        self.assertNotContains(waiting, "Ask the enquirer to open the link")
         self.assertEqual(visitor.post(path, {"csrfmiddlewaretoken": csrf}).status_code, 400)
 
     def test_email_change_and_resend_invalidate_old_links(self):
