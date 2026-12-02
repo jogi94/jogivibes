@@ -3,6 +3,10 @@ from django.db import IntegrityError, transaction
 from django.test import TestCase, Client, override_settings
 from unittest.mock import patch
 from django.urls import reverse
+from django.utils import timezone
+from datetime import timedelta
+from apps.bookings.models import TripSchedule
+from apps.bookings.enums import TripScheduleStatus
 
 from apps.leads.enums import AcquisitionSource, LeadStatus
 from apps.leads.models import Contact, Lead, LeadPhoneOTP
@@ -82,6 +86,8 @@ class PublicEnquiryTests(TestCase):
         self.published_trip = self.make_trip("Published Trek", TripStatus.PUBLISHED)
         self.draft_trip = self.make_trip("Draft Trek", TripStatus.DRAFT)
         self.archived_trip = self.make_trip("Archived Trek", TripStatus.ARCHIVED)
+        start = timezone.localdate() + timedelta(days=30)
+        self.schedule = TripSchedule.objects.create(trip=self.published_trip, joining_point="Delhi", start_date=start, end_date=start + timedelta(days=2), status=TripScheduleStatus.PUBLISHED)
 
     def make_trip(self, name, status):
         slug = name.lower().replace(" ", "-")
@@ -101,7 +107,9 @@ class PublicEnquiryTests(TestCase):
             "city": "Pune",
             "trip": str(self.published_trip.pk),
             "group_size": "3",
-            "preferred_departure_month": "2027-04",
+            "joining_point": "Delhi",
+            "preferred_departure_month": self.schedule.start_date.strftime("%Y-%m"),
+            "preferred_schedule": str(self.schedule.pk),
             "message": "Vegetarian meals, please.",
         }
         data.update(overrides)
@@ -115,22 +123,22 @@ class PublicEnquiryTests(TestCase):
         self.assertNotContains(response, "Draft Trek")
         self.assertNotContains(response, "Archived Trek")
 
-    @patch("apps.leads.services.send_sms_verification", return_value={"status": "pending", "sid": "VE" + "a" * 32})
-    def test_valid_post_creates_unverified_lead_then_sends_otp(self, send_otp):
+    @patch("apps.leads.views.send_verification_email")
+    def test_valid_post_creates_unverified_lead_then_sends_email(self, send_email):
         response = self.client.post(reverse("leads:leads_enquiry"), self.post_data())
 
         contact = Contact.objects.get(phone_number="+919876543210")
         lead = Lead.objects.get(contact=contact)
-        self.assertRedirects(response, reverse("leads:enquiry_verify", kwargs={"pk": lead.pk}))
+        self.assertRedirects(response, reverse("leads:enquiry_email_waiting", kwargs={"pk": lead.pk}))
         self.assertEqual(lead.trip, self.published_trip)
         self.assertEqual(lead.source, AcquisitionSource.WEBSITE)
         self.assertEqual(lead.status, LeadStatus.NEW)
         self.assertEqual(lead.group_size, 3)
-        self.assertEqual(lead.preferred_departure_month.isoformat(), "2027-04-01")
+        self.assertEqual(lead.preferred_departure_month, self.schedule.start_date.replace(day=1))
         self.assertEqual(lead.notes, "Vegetarian meals, please.")
         self.assertEqual(lead.created_by, self.staff)
         self.assertFalse(lead.phone_verified)
-        send_otp.assert_called_once_with(phone_number=contact.phone_number)
+        send_email.assert_called_once()
 
     def test_unpublished_trip_ids_are_rejected_without_records(self):
         for trip in (self.draft_trip, self.archived_trip):
@@ -172,8 +180,8 @@ class PublicEnquiryTests(TestCase):
         self.assertEqual(Contact.objects.count(), 0)
         self.assertEqual(Lead.objects.count(), 0)
 
-    @patch("apps.leads.services.send_sms_verification", return_value={"status": "pending", "sid": "VE" + "a" * 32})
-    def test_contact_is_reused_for_returning_phone_number(self, send_otp):
+    @patch("apps.leads.views.send_verification_email")
+    def test_contact_is_reused_for_returning_phone_number(self, send_email):
         self.client.post(reverse("leads:leads_enquiry"), self.post_data())
         self.client.post(
             reverse("leads:leads_enquiry"),
@@ -188,57 +196,12 @@ class PublicEnquiryTests(TestCase):
             reverse("leads:leads_enquiry"), self.post_data(website="spam.example")
         )
 
-        self.assertRedirects(response, reverse("leads:enquiry_success"))
+        self.assertRedirects(response, reverse("leads:enquiry_success"), fetch_redirect_response=False)
         self.assertEqual(Contact.objects.count(), 0)
         self.assertEqual(Lead.objects.count(), 0)
 
-    @patch("apps.leads.services.send_sms_verification", return_value={"status": "pending", "sid": "VE" + "a" * 32})
-    def test_submit_records_otp_challenge_for_phone_and_staff(self, send_otp):
-        response = self.client.post(
-            reverse("leads:leads_enquiry"),
-            self.post_data(),
-        )
 
-        lead = Lead.objects.get()
-        self.assertRedirects(response, reverse("leads:enquiry_verify", kwargs={"pk": lead.pk}))
-        challenge = LeadPhoneOTP.objects.get()
-        self.assertEqual(challenge.phone_number, "+919876543210")
-        self.assertEqual(challenge.created_by, self.staff)
-        self.assertEqual(challenge.lead, lead)
-        send_otp.assert_called_once_with(phone_number="+919876543210")
 
-    @patch("apps.leads.services.check_sms_verification", return_value=True)
-    @patch("apps.leads.services.send_sms_verification", return_value={"status": "pending", "sid": "VE" + "b" * 32})
-    def test_approved_otp_marks_only_matching_phone_verified(self, send_otp, check_otp):
-        response = self.client.post(reverse("leads:leads_enquiry"), self.post_data())
-        lead = Lead.objects.get()
-        response = self.client.post(
-            reverse("leads:enquiry_verify", kwargs={"pk": lead.pk}),
-            {"verification_code": "123456", "action": "verify"},
-        )
-
-        self.assertRedirects(response, reverse("leads:enquiry_success"))
-        lead = Lead.objects.get()
-        self.assertTrue(lead.phone_verified)
-        self.assertEqual(lead.verified_phone_number, lead.contact.phone_number)
-        self.assertEqual(lead.created_by, self.staff)
-        check_otp.assert_called_once_with(
-            verification_sid="VE" + "b" * 32,
-            code="123456",
-        )
-
-    @patch("apps.leads.services.check_sms_verification", side_effect=[False, True])
-    @patch("apps.leads.services.send_sms_verification", return_value={"status": "pending", "sid": "VE" + "c" * 32})
-    def test_wrong_otp_stays_unverified_and_correct_retry_succeeds(self, send_otp, check_otp):
-        self.client.post(reverse("leads:leads_enquiry"), self.post_data())
-        lead = Lead.objects.get()
-        verify_url = reverse("leads:enquiry_verify", kwargs={"pk": lead.pk})
-        response = self.client.post(verify_url, {"verification_code": "000000", "action": "verify"})
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(lead.phone_verified)
-        self.assertEqual(lead.verified_phone_number, "")
-        response = self.client.post(verify_url, {"verification_code": "123456", "action": "verify"})
-        self.assertRedirects(response, reverse("leads:enquiry_success"))
 
     def test_changing_contact_phone_clears_lead_verification(self):
         contact = Contact.objects.create(full_name="Verified", phone_number="9876543210")

@@ -1,0 +1,28 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <title>Confirm your email | Jogi Vibes</title>
+    <link rel="stylesheet" href="{% static 'core/css/confirmation.css' %}">
+</head>
+<body class="confirmation-body">
+    <main class="confirmation-page">
+        <section class="confirmation-card">
+            {% if result %}
+                {% if verified %}
+                    <h1>Email verified</h1><p>Thank you. Your Jogi Vibes enquiry email has been verified.</p>
+                {% else %}
+                    <h1>Link unavailable</h1><p>This link is invalid, expired or has already been used. Please contact the Jogi Vibes team for a new link.</p>
+                {% endif %}
+            {% else %}
+                <h1>Confirm your email</h1>
+                <p>Confirm this address for your Jogi Vibes enquiry.</p>
+                <form method="post">{% csrf_token %}<button type="submit">Confirm email</button></form>
+            {% endif %}
+        </section>
+    </main>
+</body>
+</html>

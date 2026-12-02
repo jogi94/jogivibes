@@ -27,13 +27,16 @@ class Contact(TimeStampedModel):
         self.phone_number = normalize_phone_number(self.phone_number)
         with transaction.atomic():
             previous_phone = None
+            previous_email = None
             if self.pk:
-                previous_phone = type(self).objects.filter(pk=self.pk).values_list(
-                    "phone_number", flat=True
-                ).first()
+                previous = type(self).objects.filter(pk=self.pk).values_list("phone_number", "email").first()
+                if previous:
+                    previous_phone, previous_email = previous
             super().save(*args, **kwargs)
             if previous_phone and previous_phone != self.phone_number:
                 self.leads.update(phone_verified=False, verified_phone_number="")
+            if previous_email is not None and previous_email != self.email:
+                self.leads.update(email_verified=False, verified_email="", email_verification_token="")
 
 
 class Lead(TrackedModel):
@@ -46,6 +49,9 @@ class Lead(TrackedModel):
     group_size = models.PositiveIntegerField(default=1)
     phone_verified = models.BooleanField(default=False, db_index=True, editable=False)
     verified_phone_number = models.CharField(max_length=16, blank=True, editable=False)
+    email_verified = models.BooleanField(default=False, db_index=True, editable=False)
+    verified_email = models.EmailField(blank=True, editable=False)
+    email_verification_token = models.CharField(max_length=64, blank=True, editable=False)
     preferred_departure_month = models.DateField(null=True, blank=True,
                                                  help_text="Store the first day of the preferred month.")
     preferred_schedule = models.ForeignKey("bookings.TripSchedule", on_delete=models.SET_NULL, null=True,

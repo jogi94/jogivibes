@@ -1,4 +1,7 @@
 from datetime import date
+import logging
+from django.conf import settings
+from django.core.cache import cache
 from django.db.models import Q
 from django.db import transaction
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
@@ -11,8 +14,12 @@ from apps.leads.selectors import get_enquiry_departure_schedules
 from django.core.exceptions import ValidationError
 from django.urls import reverse, reverse_lazy
 from django.shortcuts import redirect
-from django.http import Http404
-from django.shortcuts import get_object_or_404
+from django.http import Http404, JsonResponse
+from django.shortcuts import get_object_or_404, render
+from django.views import View
+from django.views.decorators.cache import never_cache
+from django.utils.decorators import method_decorator
+from apps.leads.email_verification import send_verification_email, verify_email_token
 from apps.leads.forms import (
     LeadInteractionForm,
     PublicEnquiryForm,
@@ -28,6 +35,8 @@ from apps.leads.services import (
     verify_lead_phone_otp,
 )
 from django.core.exceptions import ImproperlyConfigured
+
+logger = logging.getLogger(__name__)
 
 
 def superuser_lead_deletion_enabled():
@@ -196,17 +205,64 @@ class PublicEnquiryView(LoginRequiredMixin, UserPassesTestMixin, FormView):
                 **form.cleaned_data,
             )
             try:
-                send_lead_phone_otp(
-                    user=self.request.user,
-                    lead=lead,
-                    phone_number=lead.contact.phone_number,
-                )
-            except (ValidationError, ImproperlyConfigured):
-                self.request.session["lead_otp_message"] = (
-                    "The lead was saved as unverified, but we could not send an OTP. Use Resend code to try again."
-                )
-            return redirect("leads:enquiry_verify", pk=lead.pk)
+                send_verification_email(lead)
+                self.request.session["lead_email_message"] = "Verification email sent."
+            except Exception:
+                logger.exception("Unable to send enquiry verification email")
+                self.request.session["lead_email_message"] = "Enquiry saved, but the email could not be sent. Please try again."
+            return redirect("leads:enquiry_email_waiting", pk=lead.pk)
         return super().form_valid(form)
+
+
+@method_decorator(never_cache, name="dispatch")
+class EnquiryEmailWaitingView(LoginRequiredMixin, UserPassesTestMixin, View):
+    def test_func(self):
+        self.lead = get_object_or_404(Lead.objects.select_related("contact"), pk=self.kwargs["pk"], created_by=self.request.user)
+        return self.request.user.is_staff
+
+    def get(self, request, pk):
+        return render(request, "leads/enquiry_verify_email.html", {
+            "lead": self.lead,
+            "message": request.session.pop("lead_email_message", ""),
+        })
+
+    def post(self, request, pk):
+        if self.lead.email_verified and self.lead.verified_email == self.lead.contact.email:
+            request.session["lead_email_message"] = "This email is already verified."
+        elif not cache.add(f"lead-email-resend:{self.lead.pk}", True, 60):
+            request.session["lead_email_message"] = "Please wait a minute before sending another email."
+        else:
+            try:
+                send_verification_email(self.lead)
+                request.session["lead_email_message"] = "A new verification email was sent."
+            except Exception:
+                logger.exception("Unable to resend enquiry verification email")
+                request.session["lead_email_message"] = "The email could not be sent. Please try again."
+        return redirect("leads:enquiry_email_waiting", pk=pk)
+
+
+@method_decorator(never_cache, name="dispatch")
+class EnquiryEmailStatusView(LoginRequiredMixin, UserPassesTestMixin, View):
+    def test_func(self):
+        self.lead = get_object_or_404(Lead.objects.select_related("contact"), pk=self.kwargs["pk"], created_by=self.request.user)
+        return self.request.user.is_staff
+
+    def get(self, request, pk):
+        return JsonResponse({"verified": bool(self.lead.email_verified and self.lead.verified_email == self.lead.contact.email)})
+
+
+@method_decorator(never_cache, name="dispatch")
+class EnquiryEmailConfirmView(View):
+    def get(self, request, token):
+        response = render(request, "leads/enquiry_confirm_email.html", {"token": token})
+        response["Referrer-Policy"] = "no-referrer"
+        return response
+
+    def post(self, request, token):
+        verified = verify_email_token(token)
+        response = render(request, "leads/enquiry_confirm_email.html", {"result": True, "verified": verified}, status=200 if verified else 400)
+        response["Referrer-Policy"] = "no-referrer"
+        return response
 
 
 class EnquiryPhoneVerificationView(LoginRequiredMixin, UserPassesTestMixin, FormView):

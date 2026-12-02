@@ -40,6 +40,9 @@
                 <div>
                     <dt>Email</dt>
                     <dd>{{ lead.contact.email|default:"—" }}</dd>
+                    <dt>Email verification</dt>
+                    <dd>{% if lead.email_verified and lead.verified_email == lead.contact.email %}Verified{% else %}Unverified{% endif %}</dd>
+                    {% if request.user == lead.created_by and not lead.email_verified %}<dd><a href="{% url 'leads:enquiry_email_waiting' lead.pk %}">Send verification email</a></dd>{% endif %}
                 </div>
                 <div>
                     <dt>City</dt>

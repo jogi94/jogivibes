@@ -45,7 +45,7 @@ class PublicEnquiryForm(forms.Form):
             "placeholder": "Enter your phone number",
             "type": "tel",
         }))
-    email = forms.EmailField(required=False,
+    email = forms.EmailField(required=True,
         widget=forms.EmailInput(attrs={
             "placeholder": "Enter your email address",
         }))
