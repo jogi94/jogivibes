@@ -8,16 +8,21 @@
 {% block content %}
 {% if carousel_slides %}
 <section class="hero-section">
+    <div class="hero-background hero-background-current"
+             style="background-image: url('{{ carousel_slides.0.carousel_image_url }}')"
+             aria-hidden="true">
+        </div>
+        <div class="hero-background hero-background-next" aria-hidden="true"></div>
 
     <!-- Vertical slide indicator -->
     <div class="hero-indicator-group">
         <div class="brand-carousel-indicator">
             {% for category in carousel_slides %}
                 <span class="indicator-line"></span>
-                <span class="indicator-dot {% if forloop.first %}active{% endif %}"
+                <button type="button" aria-label="Show {{ category.name }}" class="indicator-dot {% if forloop.first %}active{% endif %}"
                       data-slide="{{ forloop.counter0 }}">
                     {{ forloop.counter }}
-                </span>
+                </button>
             {% endfor %}
             <span class="indicator-line"></span>
         </div>
@@ -31,7 +36,7 @@
 
    <!-- Initial hero content -->
     <div class="hero-copy"
-         data-image="{{ carousel_slides.0.image.url }}"
+         data-image="{{ carousel_slides.0.carousel_image_url }}"
          data-image-alt="{{ carousel_slides.0.name }}"
          data-category="{{ carousel_slides.0.slug }}">
         <h1 class="hero-title">{{ carousel_slides.0.name }}</h1>
@@ -47,10 +52,10 @@
             {% for category in carousel_slides|slice:"1:" %}
                 <button
                     class="hero-trip-card {% if forloop.first %}active{% endif %}"
-                    data-background="{{ category.image.url }}" data-description="{{ category.description|escape }}"
+                    data-background="{{ category.carousel_image_url }}" data-description="{{ category.description|escape }}"
                     data-title="{{ category.name|escape }}" data-category="{{ category.slug }}" type="button"
                     aria-label="View {{ category.name|escape }}">
-                    <img src="{{ category.image.url }}" alt="{{ category.name }}">
+                    <img src="{{ category.carousel_image_url }}" alt="{{ category.name }}">
                     <span class="hero-card-caption">{{ category.name }}</span>
                 </button>
             {% endfor %}
@@ -58,8 +63,25 @@
     </div>
 </section>
 {% else %}
-{% include "components/coming_soon.html" with page_title="Home" %}
+<section class="home-welcome"><p class="home-eyebrow">JOGI VIBES · TRAVEL WITH PURPOSE</p><h1>Find your next adventure.</h1><p>Explore remarkable places, one journey at a time.</p><a class="home-button" href="#featured-trips">Explore our trips <span aria-hidden="true">→</span></a></section>
 {% endif %}
+<div class="home-discovery">
+    <section class="home-section" id="featured-trips">
+        <div class="home-section-heading"><div><h2>Featured adventures</h2></div><a href="{% url 'trips:list' %}">View all trips →</a></div>
+        <div class="home-trip-grid">
+        {% for trip in featured_trips %}
+            <article class="home-trip-card">
+                <a href="{% url 'trips:trip_detail' trip.slug %}">
+                    {% if trip.featured_images %}<img src="{{ trip.featured_images.0.image.url }}" alt="{{ trip.featured_images.0.caption|default:trip.name }}" loading="lazy">{% else %}{% include "components/trip_art.html" %}{% endif %}
+                    <div class="home-trip-copy"><p class="home-eyebrow">{{ trip.destination }}</p><h3>{{ trip.name }}</h3><p>{{ trip.duration_days }} days{% if trip.difficulty %} · {{ trip.get_difficulty_display }}{% endif %}</p><span>Explore trip →</span></div>
+                </a>
+            </article>
+        {% empty %}<p>We’re preparing our trips. Please check back soon.</p>{% endfor %}
+        </div>
+    </section>
+    {% if river_trips %}<section class="river-feature">{% include "components/field_art.html" with scene="river" caption="Illustration of the Ganga flowing past Haridwar’s ghats" %}<div><p class="overline">Haridwar &amp; Rishikesh</p><h2>Weekends on the Ganga.</h2><p>Choose a two-day escape by the river or visit the 2027 Kumbh Mela between January and April.</p>{% for trip in river_trips %}<a class="field-link" href="{{ trip.get_absolute_url }}">{% if trip.is_event %}Event · {% endif %}{{ trip.name }} →</a>{% endfor %}</div></section>{% endif %}
+    <section class="home-enquiry"><div><p class="home-eyebrow">LET’S GO SOMEWHERE</p><h2>Ready for your next adventure?</h2><p>Tell us what you have in mind and our team will help you plan.</p></div><a class="home-button" href="{% url 'leads:website_enquiry' %}">Send an enquiry →</a></section>
+</div>
 {% endblock %}
 
 {% block scripts %}

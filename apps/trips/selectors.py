@@ -25,13 +25,4 @@ def get_homepage_carousel_slides():
 
 
 def get_trip_categories():
-    return (
-        TripCategory.objects
-        .filter(
-            trips__status=TripStatus.PUBLISHED,
-            image__isnull=False,
-        )
-        .exclude(image="")
-        .distinct()
-        .order_by("name")
-    )
+    return TripCategory.objects.filter(trips__status=TripStatus.PUBLISHED, trips__is_event=False).distinct().order_by("name")

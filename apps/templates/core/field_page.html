@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{% block page_title %}{% endblock %}{% endblock %}
+{% block content %}
+<section class="field-page">
+  <header class="field-lead"><div class="field-intro">{% block intro %}{% endblock %}</div>
+    {% block art %}{% include "components/field_art.html" with scene="valley" %}{% endblock %}
+  </header>
+  <div class="field-body">{% block details %}{% endblock %}</div>
+</section>
+{% endblock %}

@@ -20,6 +20,7 @@
                             </summary>
 
                             <ul class="mobile-navigation__submenu">
+                                <li><a href="{{ group.url }}">All {{ group.label|lower }}</a></li>
                                 {% for item in group.items %}
                                     <li>
                                         <a href="{{ item.url }}">

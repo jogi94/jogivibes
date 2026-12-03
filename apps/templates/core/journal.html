@@ -1,0 +1,4 @@
+{% extends "core/field_page.html" %}
+{% block page_title %}{{ post.title }}{% endblock %}
+{% block intro %}<p class="overline">Field journal</p><h1>{{ post.title }}</h1><p>{{ post.summary }}</p>{% endblock %}
+{% block details %}<article class="reading">{% for paragraph in post.paragraphs %}<p>{{ paragraph }}</p>{% endfor %}<a class="field-link" href="{% url 'trips:list' %}">Explore the trips →</a></article>{% endblock %}

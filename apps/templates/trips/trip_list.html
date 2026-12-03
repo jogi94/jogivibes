@@ -1,98 +1,43 @@
 {% extends "base.html" %}
 {% load static %}
-
-{% block title %}Explore Trips | Jogi Vibes{% endblock %}
-
-{% block styles %}
-<link href="{% static 'core/css/trip_list.css' %}" rel="stylesheet">
-{% endblock %}
-
+{% block title %}{% if page == 'search' %}Search{% elif page == 'events' %}Events{% elif page == 'seasonal' %}Seasonal trips{% else %}Trips{% endif %}{% endblock %}
 {% block content %}
-
-<section class="trips-page">
-
-    <!-- Page heading -->
-    <div class="trips-header">
-        {% if trips%}
-        <div>
-            <span class="section-eyebrow">EXPLORE WITH JOGI VIBES</span>
-            <h1>Find Your Next <span>Adventure.</span></h1>
-            <p>
-                Discover incredible destinations, meaningful journeys,
-                and unforgettable experiences.
-            </p>
-        </div>
-        {% endif %}
-
-        {% if user.is_staff %}
-        <a class="create-trip-btn" href="{% url 'trips:trip_create' %}"><span>+</span> Create Trip</a>
-        {% endif %}
+<section class="catalog">
+  <header class="catalog-head">
+    <div><p class="overline">Jogi Vibes · Travel catalogue</p>
+    {% if page == 'search' %}<h1>Search the site.</h1><p>Find a trip, a destination or a story from our field journal.</p>
+    {% elif page == 'events' %}<h1>Events</h1>
+    {% elif page == 'seasonal' %}<h1>Travel by season.</h1><p>Choose a season to see matching journeys and scheduled departures.</p>
+    {% else %}<h1>Explore our trips.</h1><p>Mountain passes, pilgrimage trails and weekends by the Ganga.</p>{% endif %}</div>
+  </header>
+  <form class="catalog-filter" method="get">
+    <label>Search<input type="search" name="q" value="{{ request.GET.q }}" placeholder="{% if page == 'events' %}Search events{% else %}Try Annapurna or Haridwar{% endif %}"></label>
+    {% if page == 'search' %}<label>Show<select name="type"><option value="">All results</option><option value="trips" {% if request.GET.type == 'trips' %}selected{% endif %}>Trips</option><option value="events" {% if request.GET.type == 'events' %}selected{% endif %}>Events</option><option value="posts" {% if request.GET.type == 'posts' %}selected{% endif %}>Blog posts</option></select></label>{% endif %}
+    {% if page != 'events' %}<label>Trip category<select name="category"><option value="">All categories</option>{% for item in categories %}<option value="{{ item.slug }}" {% if item.slug == request.GET.category %}selected{% endif %}>{{ item.name }}</option>{% endfor %}</select></label>{% endif %}
+    <label>Season<select name="season"><option value="">Any season</option>{% for key,title in seasons %}<option value="{{ key }}" {% if key == request.GET.season %}selected{% endif %}>{{ title }}</option>{% endfor %}</select></label>
+    <div class="catalog-filter-actions">
+      <button class="field-button" type="submit">Apply filters</button>
+      <a class="field-button field-button--secondary" href="{{ request.path }}"{% if not request.GET %} hidden{% endif %}>Clear filters</a>
     </div>
-
-    <!-- Trip cards -->
-    <div class="trips-grid">
-    {% for trip in trips %}
-        <article class="trip-card">
-            <a class="trip-card-image"
-               href="{% url 'trips:trip_detail' trip.slug %}">
-                {% with cover=trip.cover_images|first %}
-                    {% if cover %}
-                        <img
-                            src="{{ cover.image.url }}"
-                            alt="{{ cover.caption|default:trip.name }}"
-                            loading="lazy"
-                        >
-                    {% else %}
-                        <div class="trip-image-placeholder">
-                            <span>JOGI VIBES</span>
-                        </div>
-                    {% endif %}
-                {% endwith %}
-
-                <div class="trip-image-overlay"></div>
-
-                <span class="trip-explore">
-                    Explore <span aria-hidden="true">↗</span>
-                </span>
-            </a>
-
-            <div class="trip-card-content">
-
-                <div class="trip-card-heading">
-                    <h2>
-                        <a href="{% url 'trips:trip_detail' trip.slug %}">
-                            {{ trip.name }}
-                        </a>
-                    </h2>
-                </div>
-
-                <div class="trip-card-footer">
-
-                    <a class="trip-view-link"
-                       href="{% url 'trips:trip_detail' trip.slug %}">
-                        Discover Trip <span aria-hidden="true">→</span>
-                    </a>
-
-                    {% if user.is_staff %}
-                        <div class="trip-admin-actions">
-                            <a href="{% url 'trips:trip_update' trip.slug %}">Edit</a>
-                            <a href="{% url 'trips:trip_delete' trip.slug %}">Delete</a>
-                        </div>
-                    {% endif %}
-
-                </div>
-            </div>
-        </article>
-
-        {% empty %}
-            <div class="trips-empty">
-                <span class="section-eyebrow">NEW JOURNEYS COMING</span>
-                <h2>No trips available right now.</h2>
-                <p>We're preparing our next adventures. Check back soon!</p>
-            </div>
-        {% endfor %}
-    </div>
-
+  </form>
+  <div id="catalog-results" aria-live="polite">
+  <div class="catalog-results-head">
+  {% if trips %}<h2>{% if page == 'search' or page == 'events' %}Results{% else %}Trips{% endif %} <small>({{ trips|length }})</small></h2>
+  {% elif not posts %}<h2>No matches</h2>
+  {% endif %}
+  {% if perms.trips.add_trip and page != 'events' %}<a class="field-button field-button--secondary" href="{% url 'trips:trip_create' %}">+ Create trip</a>{% endif %}
+  </div>
+  {% if trips %}
+  <div class="catalog-grid">{% for trip in trips %}
+    <article><a class="catalog-card" href="{{ trip.get_absolute_url }}">
+    {% if trip.cover_images %}<img src="{{ trip.cover_images.0.image.url }}" alt="" loading="lazy">{% else %}{% include "components/trip_art.html" %}{% endif %}
+    <div><p class="overline">{% if trip.is_event %}Event{% else %}{{ trip.category.name|default:"Trip" }}{% endif %}</p><h3>{{ trip.name }}</h3><p>{{ trip.destination.name }} · {{ trip.duration_days }} days</p></div></a>
+    {% if user.is_staff %}<a class="field-link" href="{{ trip.get_update_url }}">Edit</a>{% if perms.trips.delete_trip %} · <a href="{{ trip.get_delete_url }}">Delete</a>{% endif %}{% endif %}</article>
+  {% endfor %}</div>{% endif %}
+  {% if posts %}<h2>Field journal <small>({{ posts|length }})</small></h2><div class="field-grid">{% for slug,post in posts.items %}<article><h3><a href="{% url 'journal_post' slug %}">{{ post.title }}</a></h3><p>{{ post.summary }}</p></article>{% endfor %}</div>{% endif %}
+  {% if not trips and not posts %}<p>Try a broader search or <a href="{{ request.path }}">clear your filters</a>.</p>{% endif %}
+  </div>
 </section>
-
 {% endblock %}
+
+{% block scripts %}<script src="{% static 'core/js/catalog-filter.js' %}" defer></script>{% endblock %}

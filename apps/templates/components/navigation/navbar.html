@@ -1,118 +1,27 @@
 {% load dashboard_navigation %}
 {% get_menu "PUBLIC_MENU" as public_menu %}
 <header class="site-header{% if light_navigation %} site-header--light{% endif %}">
-    <nav class="site-navbar" aria-label="Primary navigation">
-
-        <div class="site-navbar__container">
-
-            <!-- Brand -->
-            <a
-                class="site-navbar__brand"
-                href="{% url 'home' %}"
-                aria-label="JOGI VIBES"
-            >
-                JOGI VIBES
-            </a>
-
-            <!-- Desktop navigation -->
-            <div id="desktop-navigation" class="desktop-navigation">
-
-                <ul class="desktop-navigation__list">
-
-                    {% for group in public_menu %}
-                    {% if 'submenu' in group %}
-                    {% if group.items %}
-                        <li class="desktop-navigation__item desktop-navigation__item--dropdown">
-
-                            <div class="desktop-navigation__heading">
-
-                                <a href="{{ group.url }}">
-                                    {{ group.label }}
-                                </a>
-
-                                <button
-                                    class="desktop-navigation__trigger"
-                                    type="button"
-                                    aria-haspopup="true"
-                                    aria-expanded="false"
-                                    aria-label="Open {{ group.label }} submenu"
-                                >
-                                    <span class="desktop-navigation__chevron"
-                                          aria-hidden="true">↓</span>
-                                </button>
-
-                            </div>
-
-                            <ul class="desktop-navigation__dropdown">
-                                {% for item in group.items %}
-                                    <li>
-                                        <a href="{{ item.url }}">
-                                            {{ item.label }}
-                                        </a>
-                                    </li>
-                                {% endfor %}
-                            </ul>
-
-                        </li>
-                    {% else %}
-                        <li class="desktop-navigation__item">
-                            <a href="{{ group.url }}">{{ group.label }}</a>
-                        </li>
-                    {% endif %}
-                    {% endif %}
-                {% endfor %}
-
-                    {% for link in public_menu %}
-                        {% if 'submenu' not in link %}
-                        <li class="desktop-navigation__item">
-                            <a href="{{ link.url }}">
-                                {{ link.label }}
-                            </a>
-                        </li>
-                        {% endif %}
-                    {% endfor %}
-
-                </ul>
-
-                <!-- WhatsApp CTA -->
-<!--                <a-->
-<!--                    class="navbar-cta"-->
-<!--                    href="{{ navigation.cta.url }}"-->
-<!--                    {% if navigation.cta.external %}-->
-<!--                        target="_blank"-->
-<!--                        rel="noopener noreferrer"-->
-<!--                    {% endif %}-->
-<!--                >-->
-<!--                    {{ navigation.cta.label }}-->
-<!--                </a>-->
-
-            </div>
-            <div>
-                <button class="search-btn"><i class="ti ti-search"></i></button>
-            </div>
-            <div>
-                Hello, Jogi
-            </div>
-
-            <!-- Mobile menu trigger -->
-            <button
-                type="button"
-                id="mobile-menu-trigger"
-                class="mobile-menu-trigger"
-                aria-expanded="false"
-                aria-controls="mobile-navigation"
-                aria-label="Open navigation menu"
-            >
-                <span class="mobile-menu-trigger__label">Menu</span>
-                <span class="mobile-menu-trigger__icon" aria-hidden="true">
-                    ☰
-                </span>
-            </button>
-
+<nav class="site-navbar" aria-label="Primary">
+  <div class="site-navbar__container">
+    <a class="site-navbar__brand" href="{% url 'home' %}">JOGI VIBES</a>
+    <div class="desktop-navigation">
+      {% for group in public_menu %}
+        <div class="nav-group">
+          <a href="{{ group.url }}">{{ group.label }}</a>
+          {% if group.items and 'submenu' in group %}
+          <details class="nav-pop"><summary aria-label="{{ group.label }} options">⌄</summary>
+            <div class="nav-sheet">{% for item in group.items %}<a href="{{ item.url }}">{{ item.label }}</a>{% endfor %}</div>
+          </details>{% endif %}
         </div>
-
-        <!-- Mobile navigation -->
-        {% include "components/navigation/mobile_menu.html" %}
-
-    </nav>
-</header>
+      {% endfor %}
+    </div>
+    <div class="nav-tools">
+      <a aria-label="Search trips and blog posts" class="nav-icon" href="{% url 'search' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg></a>
+      <details class="nav-pop"><summary class="nav-icon" aria-label="Account menu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4 21c0-9 16-9 16 0"/></svg></summary>
+        <div class="nav-sheet nav-account">{% if user.is_authenticated %}<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Log out</button></form>{% else %}<a href="{% url 'signup' %}">Sign up</a><a href="{% url 'login' %}">Log in</a>{% endif %}</div>
+      </details>
+      <button type="button" id="mobile-menu-trigger" class="mobile-menu-trigger" aria-expanded="false" aria-controls="mobile-navigation" aria-label="Open navigation menu">☰</button>
+    </div>
+  </div>
+  {% include "components/navigation/mobile_menu.html" %}
+</nav></header>

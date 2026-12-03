@@ -15,6 +15,9 @@
 /* Trip detail hero */
 .trip-detail-hero {
     position: relative;
+    background-color: #17382e;
+    background-size: cover;
+    background-position: center;
     min-height: 100vh;
     display: flex;
     align-items: center;

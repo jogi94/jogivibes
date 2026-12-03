@@ -33,6 +33,7 @@ class TripCategory(TrackedModel):
 
 
 class Trip(TrackedModel):
+    is_event = models.BooleanField(default=False, verbose_name="Event listing")
     name = models.CharField(max_length=255)
     slug = models.SlugField(max_length=280, unique=True)
     category = models.ForeignKey("trips.TripCategory", on_delete=models.PROTECT, related_name="trips",

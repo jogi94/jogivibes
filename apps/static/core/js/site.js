@@ -25,3 +25,42 @@ document.addEventListener("click", (event) => {
 
     menu.hidden = !nextState;
 });
+document.addEventListener("click", event => {
+    document.querySelectorAll(".nav-pop[open]").forEach(menu => {
+        if (!menu.contains(event.target)) menu.open = false;
+    });
+});
+document.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    const menu = document.querySelector(".nav-pop[open]");
+    if (menu) {
+        menu.open = false;
+        menu.querySelector("summary").focus();
+    } else {
+        const trigger = document.querySelector("#mobile-menu-trigger[aria-expanded=true]");
+        if (trigger) { trigger.click(); trigger.focus(); }
+    }
+});
+
+document.addEventListener("DOMContentLoaded", () => {
+    const selector = ".public-site > .site-header";
+    function mountNavbar(header) {
+        const sync = () => header.classList.toggle("is-scrolled", window.scrollY > 20);
+        window.addEventListener("scroll", sync, { passive: true });
+        sync();
+        return () => window.removeEventListener("scroll", sync);
+    }
+
+    if (window.up) {
+        up.compiler(selector, mountNavbar);
+    } else {
+        const header = document.querySelector(selector);
+        if (!header) return;
+        // Native navigation also restores pages from the back-forward cache.
+        function mountPage() {
+            const unmount = mountNavbar(header);
+            window.addEventListener("pagehide", unmount, { once: true });
+        }
+        window.addEventListener("pageshow", mountPage);
+    }
+});

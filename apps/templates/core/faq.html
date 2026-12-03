@@ -1,0 +1,9 @@
+{% extends "core/field_page.html" %}
+{% block page_title %}FAQ{% endblock %}
+{% block intro %}<p class="overline">Traveller questions</p><h1>Before you book.</h1><p>Joining points, enquiries and what it takes to confirm a place on the trail.</p>{% endblock %}
+{% block art %}{% include "components/field_art.html" with scene="pilgrim" %}{% endblock %}
+{% block details %}<div class="field-columns"><h2>Booking questions</h2><div class="answers">
+<details open><summary>How do I enquire about a trip?</summary><p>Choose a trip from the <a href="{% url 'trips:list' %}">catalogue</a> and select its enquiry button. The form carries your trip selection through.</p></details>
+<details><summary>Where can I join the Annapurna trek?</summary><p>You can enquire about joining from Pokhara, Gorakhpur or Delhi. Each joining point has its own price.</p></details>
+<details><summary>When is my seat confirmed?</summary><p>For Annapurna the advance is 30%. The team checks availability and verifies the payment before confirming your seat.</p></details>
+<details><summary>Can I ask about a trek without dates?</summary><p>Yes. Send an enquiry with your preferred window, and ask the team about planned departures.</p></details></div></div>{% endblock %}

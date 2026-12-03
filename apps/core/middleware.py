@@ -10,6 +10,13 @@ class PublicEnquiryOnlyMiddleware:
         "/leads/enquiry/",
         "/leads/enquiry/success/",
         "/accounts/login/",
+        "/",
+        "/trips/",
+        "/events/",
+        "/about/", "/seasonal-trips/", "/faq/", "/safety/", "/search/", "/accounts/signup/",
+        "/contact/",
+        "/leads/public-enquiry/",
+        "/leads/public-enquiry/received/",
     }
 
     def __init__(self, get_response):
@@ -21,12 +28,16 @@ class PublicEnquiryOnlyMiddleware:
             and not request.user.is_authenticated
             and request.path not in self.public_paths
             and not request.path.startswith("/leads/enquiry/email/confirm/")
+            and not request.path.startswith("/leads/payment-request/")
             and not request.path.startswith(settings.STATIC_URL)
         ):
             try:
-                view = resolve(request.path_info).func
+                match = resolve(request.path_info)
+                view = match.func
             except Resolver404:
                 raise Http404("Page not found.")
+            if match.view_name in {"trips:trip_detail", "journal_post"}:
+                return self.get_response(request)
             if not hasattr(view, "login_url"):
                 raise Http404("Page not found.")
 

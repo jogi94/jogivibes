@@ -2,20 +2,19 @@
 
 from django.urls import reverse
 
-from apps.trips.enums import Season, TripStatus
-from apps.trips.models.trip import Trip, TripCategory
+from apps.trips.enums import Season
+from apps.trips.selectors import get_trip_categories
 
 
 def published_categories():
-    categories = TripCategory.objects.filter(trips__status=TripStatus.PUBLISHED).distinct().order_by("name")
-    return [{"label": category.name, "url": "/#trips"} for category in categories]
+    categories = get_trip_categories()
+    return [{"label": category.name, "url": f"{reverse('trips:list')}?category={category.slug}"} for category in categories]
 
 
 def seasonal_categories():
-    trips = Trip.objects.filter(status=TripStatus.PUBLISHED)
-    seasons = (("Winter Holidays", Season.WINTER), ("Summer Holidays", Season.SUMMER))
-    return [{"label": label, "url": "/#seasonal"} for label, season in seasons
-            if trips.filter(seasons__contains=[season]).exists()]
+    return [{"label": label, "url": f"{reverse('seasonal')}?season={season}"}
+            for season, label in Season.choices]
+
 
 
 MENUS = {
@@ -27,20 +26,13 @@ MENUS = {
         },
         {
             "label": "Seasonal Trips",
-            "url": "#",
+            "url_name": "seasonal",
             "submenu": seasonal_categories
         },
+        {"label": "Events", "url_name": "events"},
         {
             "label": "About",
             "url_name": "about"
-        },
-        {
-            "label": "Safety",
-            "url": "/#safety"
-        },
-        {
-            "label": "FAQ",
-            "url": "/#faq"
         },
         {
             "label": "Contact",

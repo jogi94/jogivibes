@@ -1,0 +1,2 @@
+{% load static %}
+<img loading="lazy" alt="" src="{% if 'haridwar' in trip.slug %}{% static 'core/art/river.webp' %}{% elif 'yatra' in trip.slug %}{% static 'core/art/pilgrim.webp' %}{% else %}{% static 'core/art/valley.webp' %}{% endif %}">

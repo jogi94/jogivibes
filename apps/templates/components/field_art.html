@@ -1,0 +1,5 @@
+{% load static %}
+<picture class="field-art">
+  <source media="(prefers-reduced-motion: no-preference)" srcset="{% static 'core/art/'|add:scene|add:'-motion.webp' %}">
+  <img src="{% static 'core/art/'|add:scene|add:'.webp' %}" alt="{{ caption|default:'' }}" width="640" height="420" decoding="async">
+</picture>

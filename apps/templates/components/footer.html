@@ -1,0 +1,26 @@
+<footer class="public-footer">
+    <div class="public-footer__layout">
+        <div class="public-footer__brand">
+            <a href="{% url 'home' %}" aria-label="Jogi Vibes home">Jogi Vibes</a>
+        </div>
+        <nav aria-label="Explore Jogi Vibes">
+            <h2>Explore</h2>
+            <a href="{% url 'trips:list' %}">All trips</a>
+            <a href="{% url 'seasonal' %}">Seasonal trips</a>
+            <a href="{% url 'about' %}">About Jogi Vibes</a>
+        </nav>
+        <nav aria-label="Trip planning">
+            <h2>Plan your trip</h2>
+            <a href="{% url 'safety' %}">Safety</a>
+            <a href="{% url 'faq' %}">FAQ</a>
+            <a href="{% url 'leads:website_enquiry' %}">Send an enquiry</a>
+        </nav>
+        <div>
+            <h2>Get in touch</h2>
+            <a href="mailto:info.jogivibes@gmail.com">info.jogivibes@gmail.com</a>
+            <a href="https://wa.me/918527003014">WhatsApp ↗</a>
+            <a href="{% url 'contact' %}">Contact us</a>
+        </div>
+    </div>
+    <div class="public-footer__credit">© {% now "Y" %} Jogi Vibes</div>
+</footer>

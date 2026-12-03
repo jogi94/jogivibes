@@ -1,0 +1,5 @@
+{% extends "core/field_page.html" %}
+{% block page_title %}Safety{% endblock %}
+{% block intro %}<p class="overline">On the trail</p><h1>Plan for the mountain.</h1><p>Start with the route, the pace and the people leading your trek. Use these questions when you speak with our team.</p>{% endblock %}
+{% block art %}{% include "components/field_art.html" with scene="pilgrim" %}{% endblock %}
+{% block details %}<h2>Before you set out</h2><div class="field-grid"><article><h3>Know the route</h3><p>Ask about daily walking hours, elevation changes, rest days and the options for turning back.</p></article><article><h3>Prepare together</h3><p>Discuss your experience with the organiser and request the kit list and briefing for your departure.</p></article><article><h3>Confirm the backup plan</h3><p>Ask who makes weather decisions, how the group communicates and what happens if the itinerary changes.</p></article></div><a class="field-link" href="{% url 'contact' %}">Discuss your trek →</a>{% endblock %}

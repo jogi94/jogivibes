@@ -11,7 +11,16 @@ from django.views.generic import TemplateView
 from apps.core.views import HomeView, DashboardView
 
 
+from apps.core.public_views import SignupView, journal_post
+from apps.trips.views import TripListView
+
+
 urlpatterns = [
+    path("accounts/signup/", SignupView.as_view(), name="signup"),
+    path("events/", TripListView.as_view(page="events"), name="events"),
+    path("seasonal-trips/", TripListView.as_view(page="seasonal"), name="seasonal"),
+    path("search/", TripListView.as_view(page="search"), name="search"),
+    path("journal/<slug:slug>/", journal_post, name="journal_post"),
     path('admin/', admin.site.urls),
     path("leads/", include("apps.leads.urls", namespace="leads")),
     path(
@@ -25,8 +34,11 @@ urlpatterns = [
         name="logout",
     ),
     path("", HomeView.as_view(), name="home"),
-    path("about/", TemplateView.as_view(template_name="core/coming_soon.html", extra_context={"page_title": "About", "light_navigation": True}), name="about"),
-    path("contact/", TemplateView.as_view(template_name="core/coming_soon.html", extra_context={"page_title": "Contact", "light_navigation": True}), name="contact"),
+    *[
+        path(f"{page}/", TemplateView.as_view(template_name=f"core/{page}.html",
+             extra_context={"light_navigation": True}), name=page)
+        for page in ("about", "contact", "safety", "faq")
+    ],
     path("dashboard/", login_required(DashboardView.as_view()), name="dashboard"),
     path("trips/", include("apps.trips.urls", namespace="trips")),
 ]

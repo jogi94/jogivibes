@@ -3,7 +3,8 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Jogi Vibes | Dashboard</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Log in | Jogi Vibes</title>
     <link rel="stylesheet" href="{% static 'core/css/login.css' %}">
 </head>
 <body>
@@ -40,7 +41,7 @@
             <div class="login-story-copy">
                 <p>Good journeys begin with a team that’s ready.</p>
             </div>
-            <span class="login-story-caption"><span></span> TEAM PORTAL · PRIVATE ACCESS</span>
+            <span class="login-story-caption"><span></span> JOGI VIBES</span>
         </aside>
 
         <div class="login-panel">
@@ -50,7 +51,7 @@
 <!--                </span>-->
 <!--                <h1>Welcome back<span>.</span></h1>-->
                 <h1><span class="login-travel-tagline">HILLS <i>·</i> BEACHES <i>·</i> EXPLORE</span></h1>
-                <p>Sign in to manage the journeys behind the scenes.</p>
+                <p>Log in to your Jogi Vibes account.</p>
             </header>
             <form method="post" class="login-form">
                 {% csrf_token %}
@@ -67,7 +68,7 @@
                 {% endfor %}
                 <button type="submit">Sign in <span aria-hidden="true">↗</span></button>
             </form>
-            <p class="login-footnote"><span aria-hidden="true">▣</span> Secure access for the Jogi Vibes team</p>
+            <p class="login-footnote">New here? <a href="{% url 'signup' %}">Sign up</a></p>
         </div>
     </div>
 </section>
