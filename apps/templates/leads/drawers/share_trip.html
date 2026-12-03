@@ -1,0 +1,9 @@
+<section class="crm-drawer">
+  <button type="button" class="crm-drawer-close" up-dismiss aria-label="Close">×</button>
+  <p class="section-eyebrow">SHARE A TRIP</p><h2>{{ lead.trip.name }}</h2>
+  <p>Send this trip-specific enquiry link to a traveller. Their form will open with this trip selected.</p>
+  <label for="trip-enquiry-link">Enquiry link</label>
+  <input id="trip-enquiry-link" type="url" readonly value="{{ trip_url }}">
+  <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('trip-enquiry-link').value).then(()=>this.textContent='Copied')">Copy trip link</button>
+  <a href="{{ trip_url }}" target="_blank" rel="noopener">Preview public enquiry ↗</a>
+</section>

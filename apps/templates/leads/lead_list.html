@@ -64,7 +64,9 @@
                     <tr>
                         <td>
                             <strong>
-                                <a href="{% url 'leads:lead_detail' lead.pk %}">
+                                <a href="{% url 'leads:lead_detail' lead.pk %}" up-layer="new"
+                                   up-on-dismissed="up.reload('.lead-page')" up-mode="drawer" up-size="large"
+                                   up-target=".lead-detail-page">
                                 {{ lead.contact.full_name }}
                                 </a>
                             </strong>
@@ -77,6 +79,9 @@
                         <td>{{ lead.assigned_to|default:"Unassigned" }}</td>
                         <td>{{ lead.next_follow_up_date|default:"—" }}</td>
                         <td>
+                            <a href="{% url 'leads:lead_share_trip' lead.pk %}" up-layer="new" up-mode="drawer" up-size="small" up-target=".crm-drawer">Share trip</a>
+                            <a href="{% url 'leads:lead_transactions' lead.pk %}" up-layer="new" up-mode="drawer" up-size="large" up-target=".crm-drawer">Transactions</a>
+                            {% if can_manage_lead %}<a href="{% url 'leads:lead_reassign' lead.pk %}" up-layer="new" up-on-accepted="up.reload('.lead-page')" up-mode="modal" up-size="medium" up-target=".lead-reassign-dialog" up-history="false">Reassign</a>{% endif %}
                             {% if can_delete_lead %}
                             <a class="lead-filters" href="{% url 'leads:lead_delete' pk=lead.pk %}" type="button"
                                up-layer="new" up-size="small"

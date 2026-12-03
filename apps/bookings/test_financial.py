@@ -75,7 +75,6 @@ class FinancialTestMixin:
         self.trip = Trip.objects.create(
             name="Financial Test Trip",
             slug="financial-test-trip",
-            type="trek",
             destination=self.destination,
             duration_days=1,
         )

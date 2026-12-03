@@ -194,6 +194,71 @@ def update_lead(*, user, lead_id, assigned_to=None, preferred_departure_month=No
 
 
 @transaction.atomic
+def configure_lead_offer(*, user, lead_id, schedule, package, amount):
+    """Save the selected published Annapurna offer through the CRM workflow."""
+    if not is_crm_admin(user):
+        raise PermissionDenied("Only CRM Admin can configure a lead's trip offer.")
+    lead = Lead.objects.select_for_update().select_related("trip").get(pk=lead_id)
+    from apps.bookings.models import TripSchedule
+    from apps.trips.models import Pricing, SchedulePackage
+    from apps.trips.annapurna_offer import ANNAPURNA_PRICES
+    from apps.trips.enums import PricingType
+    from django.utils import timezone
+
+    if schedule.trip_id != lead.trip_id or schedule.status not in {"published", "active"}:
+        raise ValidationError("Select an open departure for this trip.")
+    if package.trip_id != lead.trip_id or not package.is_active or package.retired_at:
+        raise ValidationError("Select an active package for this trip.")
+    if "annapurna base camp" not in lead.trip.name.casefold():
+        raise ValidationError("CRM offer setup is currently available for Annapurna Base Camp only.")
+    expected = ANNAPURNA_PRICES.get(schedule.joining_point)
+    if expected is None or amount != expected:
+        raise ValidationError("The price must match the offer for the selected departure city.")
+
+    schedule_package, _ = SchedulePackage.objects.get_or_create(
+        trip_schedule=schedule,
+        package=package,
+        defaults={"is_available": True, "created_by": user, "modified_by": user},
+    )
+    schedule_package.is_available = True
+    schedule_package.retired_at = None
+    schedule_package.modified_by = user
+    schedule_package.save(update_fields=["is_available", "retired_at", "modified_by", "modified"])
+
+    now = timezone.now()
+    active_price = Pricing.objects.filter(
+        schedule_package=schedule_package,
+        pricing_type=PricingType.STANDARD,
+        is_active=True,
+        retired_at__isnull=True,
+        effective_from__lte=now,
+    ).filter(Q(effective_until__isnull=True) | Q(effective_until__gt=now)).first()
+    if not active_price or active_price.amount != amount or active_price.currency != "INR":
+        Pricing.objects.filter(
+            schedule_package=schedule_package,
+            pricing_type=PricingType.STANDARD,
+            is_active=True,
+        ).update(is_active=False, retired_at=now, modified_by=user, modified=now)
+        Pricing.objects.create(
+            schedule_package=schedule_package,
+            pricing_type=PricingType.STANDARD,
+            amount=amount,
+            currency="INR",
+            effective_from=now,
+            is_active=True,
+            created_by=user,
+            modified_by=user,
+        )
+
+    lead.preferred_schedule = schedule
+    lead.preferred_departure_date = schedule.start_date
+    lead.preferred_departure_month = schedule.start_date.replace(day=1)
+    lead.modified_by = user
+    lead.save(update_fields=["preferred_schedule", "preferred_departure_date", "preferred_departure_month", "modified_by", "modified"])
+    return lead
+
+
+@transaction.atomic
 def create_campaign(*, user, name, acquisition_source, start_date, end_date, trips=None,
                     description="", status=CampaignStatus.DRAFT):
     if not user.is_authenticated or not is_crm_admin(user):

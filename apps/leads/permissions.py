@@ -1,4 +1,5 @@
 from django.core.exceptions import PermissionDenied
+from django.db.models import Q
 
 from apps.leads.models import Lead
 
@@ -23,7 +24,11 @@ def get_accessible_leads(user):
     if is_crm_admin(user):
         return Lead.objects.all()
 
-    return Lead.objects.filter(assigned_to=user)
+    allowed = Q(assigned_to=user)
+    if user.is_staff:
+        # New website enquiries are an unassigned inbox until a staff member owns them.
+        allowed |= Q(assigned_to__isnull=True, created_by__isnull=True, source="WEBSITE")
+    return Lead.objects.filter(allowed)
 
 
 def get_accessible_lead(user, lead_id):

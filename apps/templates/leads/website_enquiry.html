@@ -1,0 +1,7 @@
+{% load static %}
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Enquire about a trip | Jogi Vibes</title><link rel="stylesheet" href="{% static 'core/css/leads.css' %}"><link rel="stylesheet" href="{% static 'core/css/travel-background.css' %}"></head>
+<body><section class="public-enquiry-page travel-background"><div class="public-enquiry-container">
+<header class="public-enquiry-header"><span class="enquiry-eyebrow">JOGI VIBES · YOUR NEXT JOURNEY</span><h1>Tell us about your trip</h1><p>Share your plans and our team will get in touch. Submitting an enquiry does not reserve a seat.</p></header>
+{% include "leads/website_enquiry_fields.html" %}</div></section>
+{{ departure_schedules|json_script:"departure-schedules" }}<script src="{% static 'core/js/enquiry-schedules.js' %}" defer></script></body></html>

@@ -1,0 +1,7 @@
+<section class="crm-drawer">
+  <button type="button" class="crm-drawer-close" up-dismiss aria-label="Close">×</button>
+  <p class="section-eyebrow">PAYMENT RECORDS</p><h2>Transaction history · {{ lead.contact.full_name }}</h2>
+  {% for booking in bookings %}<article class="lead-status-history-item"><h3>Booking #{{ booking.pk }} · {{ booking.get_status_display }}</h3><p>{{ booking.price_currency }} {{ booking.final_amount }} · {{ booking.created|date:"d M Y, h:i A" }}</p>
+    {% for payment in booking.payments.all %}<p>{{ payment.currency }} {{ payment.amount }} · {{ payment.get_status_display }} · {{ payment.get_method_display }}{% if payment.provider_transaction_id %}<br>Reference: {{ payment.provider_transaction_id }}{% endif %}</p>{% empty %}<p>No payments recorded for this booking.</p>{% endfor %}
+  </article>{% empty %}<p>No booking or transaction records are linked to this lead yet.</p>{% endfor %}
+</section>

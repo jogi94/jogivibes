@@ -42,6 +42,12 @@ document.addEventListener("DOMContentLoaded", () => {
         const points = [...new Set(schedules.filter(item =>
             String(item.trip_id) === trip.value && item.joining_point
         ).map(item => item.joining_point))].sort();
+        if (trip.form.hasAttribute("data-flexible-dates")) {
+            const available = points.length > 0;
+            joiningPoint.closest(".lead-form-field").hidden = !available;
+            joiningPoint.disabled = !available;
+            for (const field of [joiningPoint, month, schedule]) field.required = available;
+        }
         joiningPoint.replaceChildren(new Option(
             trip.value && !points.length ? "No departures available" : "Select a departure city", ""
         ));
@@ -57,4 +63,23 @@ document.addEventListener("DOMContentLoaded", () => {
     joiningPoint.addEventListener("change", () => updateMonths());
     month.addEventListener("change", () => updateDates());
     updateJoiningPoints(initialPoint, initialMonth, initialSchedule);
+});
+
+
+document.addEventListener("DOMContentLoaded", () => {
+    const month = document.getElementById("id_visit_month");
+    const start = document.getElementById("id_visit_start");
+    if (!month || !start) return;
+    const options = Array.from(start.options);
+    function updateStarts() {
+        const selected = start.value;
+        const prefix = month.value.slice(0, 7);
+        const matches = options.filter(option => !option.value || (prefix && option.value.startsWith(prefix)));
+        start.replaceChildren(...matches);
+        start.value = matches.some(option => option.value === selected) ? selected : "";
+        start.disabled = !prefix;
+        start.closest(".lead-form-field").hidden = !prefix;
+    }
+    month.addEventListener("change", updateStarts);
+    updateStarts();
 });

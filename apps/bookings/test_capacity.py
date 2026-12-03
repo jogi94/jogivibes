@@ -27,7 +27,7 @@ class CapacityTestMixin:
             name="Test", slug="test", country="India"
         )
         self.trip = Trip.objects.create(
-            name="Test Trip", slug="test-trip", type="trek",
+            name="Test Trip", slug="test-trip",
             destination=self.destination, duration_days=1,
         )
         self.schedule = TripSchedule.objects.create(

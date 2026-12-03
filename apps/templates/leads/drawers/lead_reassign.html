@@ -1,0 +1,30 @@
+<section class="lead-reassign-dialog" aria-labelledby="lead-reassign-title">
+    <h2 id="lead-reassign-title">Reassign lead</h2>
+    <p class="lead-reassign-contact">{{ lead.contact.full_name }}</p>
+
+    <dl class="lead-reassign-current">
+        <dt>Current assignee</dt>
+        <dd>{{ lead.assigned_to|default:"Unassigned" }}</dd>
+    </dl>
+
+    {% if saved %}
+        <p role="status">Assignment saved.</p>
+        <a href="{% url 'leads:lead_detail' lead.pk %}">Back to lead</a>
+    {% else %}
+        <form method="post" action="{% url 'leads:lead_reassign' lead.pk %}"
+              up-submit up-layer="current" up-target=".lead-reassign-dialog"
+              up-fail-target=".lead-reassign-dialog" up-history="false" up-disable>
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            <div class="lead-reassign-field">
+                {{ form.assigned_to.label_tag }}
+                {{ form.assigned_to }}
+                {{ form.assigned_to.errors }}
+            </div>
+            <div class="lead-reassign-actions">
+                <button class="lead-reassign-cancel" type="button" up-dismiss>Cancel</button>
+                <button class="lead-reassign-save" type="submit">Save assignment</button>
+            </div>
+        </form>
+    {% endif %}
+</section>

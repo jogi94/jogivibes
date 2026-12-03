@@ -11,10 +11,23 @@
 
 {% block dashboard_content %}
 <div class="lead-detail-page">
+    {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+    <nav class="lead-quick-actions" aria-label="Lead actions">
+        <a href="{% url 'leads:lead_share_trip' lead.pk %}" up-layer="new" up-mode="drawer" up-size="small" up-target=".crm-drawer">Share trip link</a>
+        <a href="{% url 'leads:lead_transactions' lead.pk %}" up-layer="new" up-mode="drawer" up-position="right" up-size="large" up-target=".crm-drawer">Transaction history</a>
+        {% if can_manage_lead %}<a href="{% url 'leads:lead_reassign' lead.pk %}" up-layer="new" up-on-accepted="up.reload('.lead-detail-page')" up-mode="modal" up-size="medium" up-target=".lead-reassign-dialog" up-history="false">Reassign</a>{% endif %}
+        {% if can_manage_offer %}<a href="{% url 'leads:lead_offer' lead.pk %}" up-layer="new" up-on-accepted="up.reload('.lead-detail-page')" up-mode="drawer" up-size="medium" up-target=".crm-drawer">Set agreed trip price</a>{% endif %}
+    </nav>
+    {% if manual_advance_form and lead.preferred_schedule %}
+    <section class="lead-detail-card"><h2>Confirm received advance</h2>
+        {% if payment_page_url %}<p>Share this payment request after confirming availability:</p><p><a href="{{ payment_page_url }}">{{ payment_page_url }}</a></p>{% endif %}
+        <p>Check the payment in Paytm or your bank before confirming. This reserves seats immediately.</p>
+        <a href="{% url 'leads:confirm_manual_advance' lead.pk %}" up-layer="new" up-on-accepted="up.reload('.lead-detail-page')" up-mode="drawer" up-size="medium" up-target=".crm-drawer">Record payment</a>
+    </section>{% endif %}
     <!-- Lead header -->
     <div class="lead-detail-header">
         <div>
-            <a href="{% url 'leads:lead_list' %}" class="lead-back-link">
+            <a href="{% url 'leads:lead_list' %}" class="lead-back-link" up-dismiss>
                 <i class="ti ti-arrow-left"></i> Back to Leads
             </a>
             <div class="lead-title-row">
@@ -83,6 +96,7 @@
                 <div>
                     <dt>Assigned To</dt>
                     <dd>{{ lead.assigned_to|default:"Unassigned" }}</dd>
+                    {% if can_manage_lead %}<dd><a href="{% url 'leads:lead_reassign' lead.pk %}" up-layer="new" up-on-accepted="up.reload('.lead-detail-page')" up-mode="modal" up-size="medium" up-target=".lead-reassign-dialog" up-history="false">Reassign lead</a></dd>{% endif %}
                 </div>
                 <div>
                     <dt>Next Follow-up</dt>
@@ -106,42 +120,12 @@
         <section class="lead-detail-card">
             <h2>Update Lead Status</h2>
 
-            <form action="{% url 'leads:status_update' lead.pk %}" class="lead-status-form" method="post">
-                {% csrf_token %}
-                {{ status_form.non_field_errors }}
-                {% for field in status_form %}
-                <div class="lead-form-field">
-                    <label for="{{ field.id_for_label }}">
-                        {{ field.label }}
-                    </label>
-                    {{ field }}
-                    {% for error in field.errors %}
-                    <small class="lead-form-error">{{ error }}</small>
-                    {% endfor %}
-                </div>
-                {% endfor %}
-                <button type="submit">Update Status</button>
-            </form>
+            <a href="{% url 'leads:lead_status_drawer' lead.pk %}" up-layer="new" up-on-accepted="up.reload('.lead-detail-page')" up-mode="drawer" up-size="small" up-target=".crm-drawer">Change lead status</a>
         </section>
         <!-- Record new interaction -->
         <section class="lead-detail-card">
             <h2>Record New Interaction</h2>
-            <form action="{% url 'leads:interaction_create' lead.pk %}" class="lead-interaction-form" method="post">
-                {% csrf_token %}
-                {{ interaction_form.non_field_errors }}
-                {% for field in interaction_form %}
-                    <div class="lead-form-field">
-                        <label for="{{ field.id_for_label }}">
-                            {{ field.label }}
-                        </label>
-                        {{ field }}
-                        {% for error in field.errors %}
-                            <small class="lead-form-error">{{ error }}</small>
-                        {% endfor %}
-                    </div>
-                {% endfor %}
-                <button type="submit">Save Interaction</button>
-            </form>
+            <a href="{% url 'leads:lead_interaction_drawer' lead.pk %}" up-layer="new" up-on-accepted="up.reload('.lead-detail-page')" up-mode="drawer" up-size="medium" up-target=".crm-drawer">Log interaction</a>
         </section>
         <!-- Interaction history -->
         <section class="lead-detail-card">

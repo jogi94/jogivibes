@@ -1,6 +1,6 @@
 
 from django import forms
-from datetime import date
+from datetime import date, timedelta
 from apps.bookings.models import TripSchedule
 from apps.leads.enums import (
     ContactResult,
@@ -16,6 +16,8 @@ from apps.trips.models import Trip
 from apps.trips.enums import TripStatus
 from apps.leads.utils import normalize_phone_number
 from django.core.exceptions import ValidationError
+from django.contrib.auth import get_user_model
+from apps.trips.models import Package
 
 
 class LeadInteractionForm(forms.Form):
@@ -117,6 +119,135 @@ class PublicEnquiryForm(forms.Form):
             return normalize_phone_number(self.cleaned_data["phone_number"])
         except ValidationError as error:
             raise forms.ValidationError(error.messages)
+
+
+class WebsiteEnquiryForm(PublicEnquiryForm):
+    consent = forms.BooleanField(label="I agree to be contacted about this enquiry")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["group_size"].max_value = 10
+
+
+        # The catalogue also accepts interest before a schedule is announced.
+        trip_id = self.data.get("trip") if self.is_bound else self.initial.get("trip")
+        if not enquiry_schedules_for_trip(trip_id).exclude(joining_point="").exists():
+            for name in ("joining_point", "preferred_departure_month", "preferred_schedule"):
+                self.fields[name].required = False
+
+    def clean_preferred_departure_month(self):
+        if self.cleaned_data.get("preferred_departure_month"):
+            return super().clean_preferred_departure_month()
+        return None
+
+
+class KumbhEnquiryForm(WebsiteEnquiryForm):
+    visit_month = forms.TypedChoiceField(
+        label="When would you like to visit?", required=False, coerce=date.fromisoformat, empty_value=None,
+        choices=[("", "My dates are flexible")] + [
+            (date(2027, month, 1).isoformat(), date(2027, month, 1).strftime("%B %Y"))
+            for month in range(1, 5)
+        ],
+    )
+
+    visit_start = forms.TypedChoiceField(
+        label="Preferred start date", required=False, coerce=date.fromisoformat, empty_value=None,
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in ("joining_point", "preferred_departure_month", "preferred_schedule"):
+            del self.fields[name]
+        first = date(2027, 1, 1)
+        last = date(2027, 4, 30)
+        days = (first + timedelta(days=i) for i in range((last - first).days + 1))
+        # The opening Friday covers the first partial week. Regular starts are Wednesday and Saturday.
+        self.fields["visit_start"].choices = [("", "Any start date this month")] + [
+            (day.isoformat(), day.strftime("%A, %d %B"))
+            for day in days if day == first or day.weekday() in (2, 5)
+        ]
+        self.order_fields(["full_name", "phone_number", "email", "city", "trip",
+                           "group_size", "visit_month", "visit_start", "message", "website", "consent"])
+
+    def clean(self):
+        data = super().clean()
+        start = data.get("visit_start")
+        if start and start.replace(day=1) != data.get("visit_month"):
+            self.add_error("visit_start", "Choose a start date within your selected month.")
+        data.update(preferred_departure_month=data.get("visit_month"), preferred_schedule=None)
+        return data
+
+
+class ManualAdvanceForm(forms.Form):
+    from apps.trips.models import Pricing
+    pricing = forms.ModelChoiceField(queryset=Pricing.objects.none(), label="Agreed trip price")
+    amount = forms.DecimalField(max_digits=12, decimal_places=2, min_value=0.01, label="Amount received (INR)")
+    transaction_id = forms.CharField(max_length=255, label="Verified UPI transaction ID")
+    verified = forms.BooleanField(label="I verified this payment in Paytm or the linked bank account")
+
+    def __init__(self, *args, lead=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if lead and lead.preferred_schedule_id:
+            self.fields["pricing"].queryset = self.Pricing.objects.filter(
+                schedule_package__trip_schedule_id=lead.preferred_schedule_id,
+                schedule_package__is_available=True,
+                is_active=True, retired_at__isnull=True, pricing_type="standard",
+            )
+
+
+class LeadReassignmentForm(forms.Form):
+    assigned_to = forms.ModelChoiceField(
+        queryset=get_user_model().objects.none(),
+        required=False,
+        empty_label="Unassigned",
+        label="Assign to",
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["assigned_to"].queryset = get_user_model().objects.filter(
+            is_active=True, is_staff=True
+        ).order_by("first_name", "last_name", "phone_number")
+
+
+class LeadOfferForm(forms.Form):
+    from apps.bookings.models import TripSchedule
+
+    schedule = forms.ModelChoiceField(queryset=TripSchedule.objects.none())
+    package = forms.ModelChoiceField(queryset=Package.objects.none())
+    amount = forms.DecimalField(max_digits=12, decimal_places=2, min_value=1, label="Agreed price per traveller (INR)")
+
+    def __init__(self, *args, lead=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.lead = lead
+        if lead:
+            self.fields["schedule"].queryset = TripSchedule.objects.filter(
+                trip=lead.trip,
+                status__in=["published", "active"],
+                start_date__gte=date.today(),
+            ).order_by("start_date", "joining_point")
+            self.fields["package"].queryset = Package.objects.filter(
+                trip=lead.trip, is_active=True, retired_at__isnull=True
+            ).order_by("name")
+            if lead.preferred_schedule_id:
+                self.initial.setdefault("schedule", lead.preferred_schedule_id)
+                from apps.trips.annapurna_offer import ANNAPURNA_PRICES
+                offer_amount = ANNAPURNA_PRICES.get(lead.preferred_schedule.joining_point)
+                if offer_amount is not None:
+                    self.initial.setdefault("amount", offer_amount)
+
+    def clean(self):
+        cleaned = super().clean()
+        schedule = cleaned.get("schedule")
+        amount = cleaned.get("amount")
+        if schedule and amount is not None:
+            from apps.trips.annapurna_offer import ANNAPURNA_PRICES
+            if "annapurna base camp" not in self.lead.trip.name.casefold():
+                raise forms.ValidationError("Staff pricing setup is currently available for Annapurna Base Camp only.")
+            expected = ANNAPURNA_PRICES.get(schedule.joining_point)
+            if expected is None or amount != expected:
+                raise forms.ValidationError("Choose the published offer price for this departure city.")
+        return cleaned
 
 
 class LeadPhoneVerificationForm(forms.Form):
