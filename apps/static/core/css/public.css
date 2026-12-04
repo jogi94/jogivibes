@@ -76,7 +76,7 @@
 .catalog-card p { margin: 0; }.catalog h2 small { font: 500 1.1rem Arial,sans-serif; }
 .field-grid a { color: inherit; }
 .river-feature { max-width: 1500px; margin: auto; }
-.river-feature .field-link { display: block; margin: 16px 0; }
+.river-feature .field-link { display: block; width: fit-content; max-width: 100%; margin: 16px 0; padding: 10px 16px; border: 1px solid #b8cbbd; border-radius: 8px; text-decoration: none; }
 .public-site .trip-detail-hero { min-height: min(80vh,740px); }
 .public-site .illustrated-hero { background-image: linear-gradient(90deg,#10251eef,#152a1c55),url("../art/valley.webp"); }
 .public-site .river-hero { background-image: linear-gradient(90deg,#10251eef,#152a1c55),url("../art/river.webp"); }
@@ -103,22 +103,25 @@
 .public-site .site-navbar {
     max-width: 1500px;
     margin-inline: auto;
-    border: 1px solid rgb(255 255 255 / .3);
+    border: 1px solid rgb(255 255 255 / .32);
     border-radius: 20px;
-    background: rgb(17 42 34 / .56);
+    background: rgb(17 42 34 / .35);
+    color: #fff;
     transition: background-color 160ms, box-shadow 160ms;
 }
+.public-site .site-navbar__brand { color: inherit; }
 .public-site .site-header--light .site-navbar {
-    border-color: #d5dbcf;
-    background: #fff;
+    border-color: rgb(25 62 51 / .22);
+    background: rgb(250 248 241 / .65);
+    color: var(--ink);
 }
 .public-site .is-scrolled .site-navbar {
-    background: rgb(17 42 34 / .91);
+    background: rgb(17 42 34 / .48);
     -webkit-backdrop-filter: blur(14px);
     backdrop-filter: blur(14px);
-    box-shadow: 0 6px 22px rgb(18 40 32 / .2);
+    box-shadow: 0 6px 22px rgb(18 40 32 / .12);
 }
-.public-site .site-header--light.is-scrolled .site-navbar { background: rgb(255 255 255 / .9); }
+.public-site .site-header--light.is-scrolled .site-navbar { background: rgb(250 248 241 / .72); }
 .public-site .mobile-navigation { border-radius: 0 0 19px 19px; }
 .public-site :is(section[id], :focus-visible) { scroll-margin-top: 96px; }
 @media (max-width:768px) {

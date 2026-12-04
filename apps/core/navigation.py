@@ -53,9 +53,9 @@ MENUS = {
         },
         {
             "label": "Trips",
-            "url": "#",
+            "url_name": "trips:manage",
             "icon": "ti ti-mountain",
-            "validators": (("permission", "trips.view_trip"),)
+            "validators": ("superuser",)
         },
         {
             "label": "Bookings",

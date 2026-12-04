@@ -9,11 +9,17 @@ from apps.trips.views import (
 )
 
 
+from apps.trips import itinerary_views
+
 app_name = "trips"
 
 
 urlpatterns = [
-    # Keep existing URLs here
+    path("manage/trips/", itinerary_views.manage_trips, name="manage"),
+    path("<slug:slug>/itinerary/edit/", itinerary_views.edit_itinerary, name="itinerary_edit"),
+    path("<slug:slug>/departures/new/", itinerary_views.departure, name="departure_add"),
+    path("<slug:slug>/departures/<int:pk>/", itinerary_views.departure, name="departure_edit"),
+    path("<slug:slug>/itinerary/download/", itinerary_views.download_itinerary, name="itinerary_download"),
     path("", TripListView.as_view(), name="list"),
     path("create/", login_required(TripCreateView.as_view()), name="trip_create"),
     path("<slug:slug>/", TripDetailView.as_view(), name="trip_detail"),

@@ -11,7 +11,7 @@ from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 from django.views.generic import FormView, TemplateView, View
 
-from apps.leads.email_verification import send_verification_email, verify_email_token
+from apps.leads.email_verification import email_fingerprint, send_verification_email, verify_email_token
 from apps.leads.forms import EnquiryPhoneUpdateForm, LeadPhoneVerificationForm
 from apps.leads.models import Contact, Lead
 from apps.leads.permissions import get_accessible_lead
@@ -81,7 +81,15 @@ class EnquiryEmailConfirmView(View):
     def post(self, request, token):
         verified = verify_email_token(token)
         if verified:
-            response = render(request, "leads/website_enquiry_received.html", {"verified": True})
+            itinerary_trip = None
+            if verified.source == "WEBSITE":
+                request.session["itinerary_verified_lead"] = verified.pk
+                request.session["itinerary_verified_email"] = email_fingerprint(verified.contact.email)
+                trip = verified.trip
+                if trip.status == "published" and getattr(trip, "itinerary", None) and trip.itinerary.published_days:
+                    itinerary_trip = trip
+            response = render(request, "leads/website_enquiry_received.html",
+                              {"verified": True, "itinerary_trip": itinerary_trip})
         else:
             response = render(request, "leads/enquiry_confirm_email.html", {"result": True}, status=400)
         response["Referrer-Policy"] = "no-referrer"

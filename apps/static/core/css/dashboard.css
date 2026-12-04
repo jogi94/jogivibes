@@ -100,6 +100,18 @@
     display: none;
 }
 
+.dashboard:not(.sidebar-open) .dashboard-nav-link:is(:hover, :focus-visible) .dashboard-nav-label {
+    display: block;
+    position: fixed;
+    inset-inline-start: calc(var(--dashboard-rail-width) + 4px);
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: #1e293b;
+    color: #fff;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
 .dashboard.sidebar-open .dashboard-nav-label {
     display: block;
     padding-inline-end: 8px;
@@ -148,6 +160,7 @@
 
 .dashboard-sidebar nav {
     position: sticky;
+    z-index: 2;
     inset-block-start: calc(var(--dashboard-header-height) + 14px);
     max-block-size: calc(100dvh - var(--dashboard-header-height) - 28px);
     overflow-y: auto;

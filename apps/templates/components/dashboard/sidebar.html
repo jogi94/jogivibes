@@ -8,7 +8,6 @@
                 <a href="{{ item.href }}"
                    class="dashboard-nav-link{% if item.href == request.path %} active{% endif %}"
                    aria-label="{{ item.label }}"
-                   title="{{ item.label }}"
                    {% if item.href == request.path %}aria-current="page"{% endif %}>
                     <i class="{{ item.icon }}" aria-hidden="true"></i>
                     <span class="dashboard-nav-label">{{ item.label }}</span>

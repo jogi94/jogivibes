@@ -1,6 +1,6 @@
-{% extends "base.html" %}
+{% extends "trips/editor_base.html" %}
 
-{% block content %}
+{% block editor %}
 <h1>
     {% if object %}
         Edit trip
@@ -16,5 +16,5 @@
     <button type="submit">Save trip</button>
 </form>
 
-<a href="{% url 'trips:list' %}">Cancel</a>
+<a href="{% url 'trips:manage' %}">Cancel</a>
 {% endblock %}

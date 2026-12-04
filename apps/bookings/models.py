@@ -42,6 +42,7 @@ class TripSchedule(TrackedModel):
     )
     capacity = models.PositiveIntegerField(default=25)
     start_date = models.DateField()
+    trek_start_date = models.DateField(null=True, blank=True, help_text="Defaults to the pickup date.")
     end_date = models.DateField()
     status = models.CharField(
         max_length=20,
@@ -65,6 +66,10 @@ class TripSchedule(TrackedModel):
 
     def clean(self):
         super().clean()
+        if self.start_date and self.end_date:
+            anchor = self.trek_start_date or self.start_date
+            if not self.start_date <= anchor <= self.end_date:
+                raise ValidationError("The trek start must fall between pickup and the end of the trip.")
         if self.capacity_pool_id and self.trip_id and self.capacity_pool.trip_id != self.trip_id:
             raise ValidationError({"capacity_pool": "The capacity pool must belong to the same trip."})
 

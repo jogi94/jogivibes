@@ -1,0 +1,8 @@
+.itinerary-editor { max-width: 52rem; margin: 1rem auto; padding: clamp(1rem, 3vw, 2rem); background: white; border: 1px solid #dce4ec; border-radius: .75rem; color: #24344c; }
+.itinerary-editor fieldset { min-width: 0; margin: 1rem 0; border: 1px solid #dce4ec; border-radius: .5rem; }
+.itinerary-editor label, .itinerary-editor .helptext { display: block; }
+.itinerary-editor input:not([type=checkbox]), .itinerary-editor select, .itinerary-editor textarea { box-sizing: border-box; width: 100%; padding: .6rem; }
+.itinerary-editor button { padding: .6rem 1rem; cursor: pointer; }
+.itinerary-editor li { padding-block: .5rem; }
+.itinerary-editor a { margin-inline-end: .75rem; }
+.itinerary-editor .errorlist { color: #932323; }

@@ -131,6 +131,13 @@ class WebsiteEnquiryForm(forms.Form):
             lambda schedule: schedule.start_date.strftime("%d %B %Y")
         )
 
+    def clean_trip(self):
+        trip = self.cleaned_data["trip"]
+        submitted = self.data.get(self.add_prefix("trip"))
+        if self.fields["trip"].disabled and submitted and submitted != str(trip.pk):
+            raise forms.ValidationError("Please use the trip selected for this link.")
+        return trip
+
     def clean_preferred_departure_month(self):
         month = self.cleaned_data["preferred_departure_month"]
         return date.fromisoformat(f"{month}-01") if month else None

@@ -69,9 +69,10 @@ def verify_email_token(token):
         email = lead.contact.email
         if "recipient" in data and data["recipient"] != email_fingerprint(email):
             return False
-        return bool(Lead.objects.filter(
+        updated = Lead.objects.filter(
             pk=data["lead"], contact__email=email, email_verification_token=digest,
             email_verified=False,
-        ).update(email_verified=True, verified_email=email, email_verification_token=""))
+        ).update(email_verified=True, verified_email=email, email_verification_token="")
+        return lead if updated else False
     except (signing.BadSignature, KeyError, TypeError, ValueError):
         return False

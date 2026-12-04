@@ -42,7 +42,7 @@
         <h1 class="hero-title">{{ carousel_slides.0.name }}</h1>
         <p class="hero-description">{{ carousel_slides.0.description }}</p>
         <a class="hero-cta" href="{% url 'trips:list' %}?category={{ carousel_slides.0.slug }}">
-            Explore <span aria-hidden="true">→</span>
+            Explore
         </a>
     </div>
 
@@ -63,24 +63,42 @@
     </div>
 </section>
 {% else %}
-<section class="home-welcome"><p class="home-eyebrow">JOGI VIBES · TRAVEL WITH PURPOSE</p><h1>Find your next adventure.</h1><p>Explore remarkable places, one journey at a time.</p><a class="home-button" href="#featured-trips">Explore our trips <span aria-hidden="true">→</span></a></section>
+<section class="home-welcome"><p class="home-eyebrow">JOGI VIBES · TRAVEL WITH PURPOSE</p><h1>Find your next adventure.</h1><p>Explore remarkable places, one journey at a time.</p><a class="home-button" href="#featured-trips">Explore our trips</a></section>
 {% endif %}
 <div class="home-discovery">
     <section class="home-section" id="featured-trips">
-        <div class="home-section-heading"><div><h2>Featured adventures</h2></div><a href="{% url 'trips:list' %}">View all trips →</a></div>
+        <div class="home-section-heading"><div><h2>Featured adventures</h2></div><a href="{% url 'trips:list' %}">View all trips</a></div>
         <div class="home-trip-grid">
         {% for trip in featured_trips %}
             <article class="home-trip-card">
                 <a href="{% url 'trips:trip_detail' trip.slug %}">
                     {% if trip.featured_images %}<img src="{{ trip.featured_images.0.image.url }}" alt="{{ trip.featured_images.0.caption|default:trip.name }}" loading="lazy">{% else %}{% include "components/trip_art.html" %}{% endif %}
-                    <div class="home-trip-copy"><p class="home-eyebrow">{{ trip.destination }}</p><h3>{{ trip.name }}</h3><p>{{ trip.duration_days }} days{% if trip.difficulty %} · {{ trip.get_difficulty_display }}{% endif %}</p><span>Explore trip →</span></div>
+                    <div class="home-trip-copy"><p class="home-eyebrow">{{ trip.destination }}</p><h3>{{ trip.name }}</h3><p>{{ trip.duration_days }} days{% if trip.difficulty %} · {{ trip.get_difficulty_display }}{% endif %}</p><span>Explore trip</span></div>
                 </a>
             </article>
         {% empty %}<p>We’re preparing our trips. Please check back soon.</p>{% endfor %}
         </div>
     </section>
-    {% if river_trips %}<section class="river-feature">{% include "components/field_art.html" with scene="river" caption="Illustration of the Ganga flowing past Haridwar’s ghats" %}<div><p class="overline">Haridwar &amp; Rishikesh</p><h2>Weekends on the Ganga.</h2><p>Choose a two-day escape by the river or visit the 2027 Kumbh Mela between January and April.</p>{% for trip in river_trips %}<a class="field-link" href="{{ trip.get_absolute_url }}">{% if trip.is_event %}Event · {% endif %}{{ trip.name }} →</a>{% endfor %}</div></section>{% endif %}
-    <section class="home-enquiry"><div><p class="home-eyebrow">LET’S GO SOMEWHERE</p><h2>Ready for your next adventure?</h2><p>Tell us what you have in mind and our team will help you plan.</p></div><a class="home-button" href="{% url 'leads:website_enquiry' %}">Send an enquiry →</a></section>
+    {% if carousel_slides %}
+    <section class="home-gallery" aria-labelledby="home-gallery-title">
+        <div class="home-gallery__inner">
+            <div class="home-gallery__heading">
+                <h2 id="home-gallery-title">Find a journey that moves you.</h2>
+                <p>From mountain trails to riverside escapes, discover the places waiting for you.</p>
+            </div>
+            <div class="home-gallery__grid">
+                {% for category in carousel_slides|slice:":6" %}
+                <a class="home-gallery__item" href="{% url 'trips:list' %}?category={{ category.slug|urlencode }}">
+                    <img src="{{ category.carousel_image_url }}" alt="" loading="lazy" decoding="async">
+                    <span>{{ category.name }}</span>
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+    {% endif %}
+    {% if river_trips %}<section class="river-feature">{% include "components/field_art.html" with scene="river" caption="Illustration of the Ganga flowing past Haridwar’s ghats" %}<div><p class="overline">Haridwar &amp; Rishikesh</p><h2>Weekends on the Ganga.</h2><p>Choose a two-day escape by the river or visit the 2027 Kumbh Mela between January and April.</p>{% for trip in river_trips %}<a class="field-link" href="{{ trip.get_absolute_url }}">{% if trip.is_event %}Event · {% endif %}{{ trip.name }}</a>{% endfor %}</div></section>{% endif %}
+    <section class="home-enquiry"><div><p class="home-eyebrow">LET’S GO SOMEWHERE</p><h2>Ready for your next adventure?</h2><p>Tell us what you have in mind and our team will help you plan.</p></div><a class="home-button" href="{% url 'leads:website_enquiry' %}">Send an enquiry</a></section>
 </div>
 {% endblock %}
 

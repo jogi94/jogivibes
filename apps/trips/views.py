@@ -17,7 +17,7 @@ from apps.trips.models import Trip
 from apps.trips.enums import TripStatus
 from apps.trips.models.trip_image import TripImage
 from apps.core.mixins import PermissionRequiredMixin
-# Create your views here.
+from apps.trips.itinerary_views import verified_itinerary_lead
 
 
 class TripListView(ListView):
@@ -103,6 +103,8 @@ class TripDetailView(SingleObjectMixin, WebsiteEnquiryView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        if getattr(self.object, "itinerary", None) and self.object.itinerary.published_days:
+            context["can_download"] = bool(verified_itinerary_lead(self.request, self.object.pk))
         if "annapurna base camp" in self.object.name.casefold():
             from apps.trips.annapurna_offer import ANNAPURNA_PRICES, annapurna_quote
             context["annapurna_prices"] = [annapurna_quote(city) for city in ANNAPURNA_PRICES]
@@ -128,14 +130,27 @@ class TripDetailView(SingleObjectMixin, WebsiteEnquiryView):
         )
 
 
-class TripCreateView(PermissionRequiredMixin, CreateView):
+class TripEditorMixin(PermissionRequiredMixin):
+    def test_func(self):
+        user = self.request.user
+        return (user.is_staff or user.is_superuser) and super().test_func()
+
+    def get_success_url(self):
+        if self.request.user.has_perm("trips.change_trip"):
+            return reverse_lazy("trips:itinerary_edit", kwargs={"slug": self.object.slug})
+        return reverse_lazy("dashboard")
+
+
+class TripCreateView(TripEditorMixin, CreateView):
+    required_permission = "trips.add_trip"
     model = Trip
     fields = "__all__"
     template_name = "trips/trip_form.html"
     success_url = reverse_lazy("trips:list")
 
 
-class TripUpdateView(PermissionRequiredMixin, UpdateView):
+class TripUpdateView(TripEditorMixin, UpdateView):
+    required_permission = "trips.change_trip"
     model = Trip
     fields = "__all__"
     template_name = "trips/trip_form.html"

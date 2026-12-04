@@ -36,7 +36,7 @@ class PublicEnquiryOnlyMiddleware:
                 view = match.func
             except Resolver404:
                 raise Http404("Page not found.")
-            if match.view_name in {"trips:trip_detail", "journal_post"}:
+            if match.view_name in {"trips:trip_detail", "trips:itinerary_download", "journal_post"}:
                 return self.get_response(request)
             if not hasattr(view, "login_url"):
                 raise Http404("Page not found.")

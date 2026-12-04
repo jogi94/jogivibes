@@ -1,0 +1,9 @@
+{% extends "trips/editor_base.html" %}
+{% block editor %}
+<h1>Trips</h1>
+{% if perms.trips.add_trip %}<a href="{% url 'trips:trip_create' %}">Create trip</a>{% endif %}
+<ul>{% for trip in trips %}<li><strong>{{ trip.name }}</strong> · {{ trip.get_status_display }}
+{% if perms.trips.change_trip %}<a href="{% url 'trips:trip_update' trip.slug %}">Edit trip</a>
+<a href="{% url 'trips:itinerary_edit' trip.slug %}">Itinerary &amp; departures</a>{% endif %}</li>
+{% empty %}<li>No trips yet.</li>{% endfor %}</ul>
+{% endblock %}

@@ -444,6 +444,7 @@
     }
 }
 .home-discovery { position: relative; background: #f7f8f3; color: #17382e; }
+.public-footer__external-arrow { display: none; }
 .home-welcome { min-height: 70vh; padding: 170px 7vw 100px; color: #fff; background: #15392f; }
 .home-welcome h1 { max-width: 780px; font-size: clamp(3rem, 8vw, 6.5rem); line-height: 1; margin: 18px 0; }
 .home-welcome p { font-size: 1.15rem; }
@@ -459,8 +460,40 @@
 .home-trip-placeholder { display: grid; place-items: center; background: #dcebe0; color: #39765b; font-size: 4rem; }
 .home-trip-copy { padding: 24px; }.home-trip-copy h3 { font-size: 1.4rem; margin: 8px 0; }.home-trip-copy span { color: #17684e; font-weight: 700; }
 .home-upcoming { border-top: 1px solid #dbe5dc; }.home-destinations { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }.home-destinations span { background: white; border: 1px solid #d9e5db; border-radius: 99px; padding: 10px 16px; }
+.home-gallery { background: #183e36; color: #f8f7ed; padding: clamp(64px, 7vw, 110px) 6vw; }
+.home-gallery__inner { max-width: 1180px; margin: 0 auto; }
+.home-gallery__heading { display: flex; align-items: end; justify-content: space-between; gap: 30px; margin-bottom: 36px; }
+.home-gallery__heading h2 { max-width: 700px; margin: 0; font: 500 clamp(2.3rem, 5vw, 4.5rem)/1.05 Georgia, serif; letter-spacing: -.035em; }
+.home-gallery__heading p { max-width: 340px; margin: 0; color: #d7e5dc; }
+.home-gallery__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.home-gallery__item { min-width: 0; color: inherit; text-decoration: none; font-weight: 700; }
+.home-gallery__item:first-child { grid-column: span 2; }
+.home-gallery__item img { display: block; width: 100%; aspect-ratio: 1.35; object-fit: cover; border-radius: 10px; }
+.home-gallery__item:first-child img { aspect-ratio: 2.8; }
+.home-gallery__item > span { display: block; padding-top: 10px; }
+.home-gallery__item:hover > span { text-decoration: underline; }
+@media (max-width: 640px) {
+    .home-gallery__heading { align-items: start; flex-direction: column; }
+    .home-gallery__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 14px; }
+    .home-gallery__item:first-child img { aspect-ratio: 1.7; }
+}
 .home-enquiry { background: #dfeee5; padding: 70px 6vw; display: flex; justify-content: space-between; align-items: center; gap: 24px; }
 .home-button { display: inline-block; padding: 15px 22px; border-radius: 8px; background: #176b50; color: white; text-decoration: none; font-weight: 700; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .hero-section .hero-cta,
+    .hero-section .hero-trip-card,
+    .home-welcome .home-button,
+    .home-discovery :is(.home-button, .home-section-heading a, .home-trip-card, .home-gallery__item, .river-feature .field-link) {
+        transition: scale 180ms ease;
+    }
+    .hero-section .hero-trip-card { transition: transform 450ms ease-in-out, scale 180ms ease; }
+    .hero-section .hero-cta:hover,
+    .hero-section .hero-trip-card:hover,
+    .home-welcome .home-button:hover,
+    .home-discovery :is(.home-button, .home-section-heading a, .home-trip-card, .home-gallery__item, .river-feature .field-link):hover {
+        scale: 1.02;
+    }
+}
 @media (max-width: 640px) { .home-section { padding: 65px 6vw; }.home-section-heading, .home-enquiry { align-items: flex-start; flex-direction: column; }.home-welcome { padding-top: 140px; } }
 
 

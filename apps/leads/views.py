@@ -179,11 +179,12 @@ class WebsiteEnquiryView(FormView):
 class WebsiteEnquiryReceivedView(View):
     def get(self, request):
         lead_id = request.session.get(WEBSITE_ENQUIRY_SESSION_KEY)
-        verified = lead_id is not None and Lead.objects.filter(
+        verified_trip_id = Lead.objects.filter(
             pk=lead_id,
             email_verified=True,
             verified_email=F("contact__email"),
-        ).exclude(verified_email="").exists()
+        ).exclude(verified_email="").values_list("trip_id", flat=True).first()
+        verified = verified_trip_id is not None
 
         if request.GET.get("status") == "1":
             return JsonResponse({"verified": verified})
@@ -200,7 +201,10 @@ class WebsiteEnquiryReceivedView(View):
         else:
             request.session.pop(WEBSITE_ENQUIRY_EMAIL_KEY, None)
 
+        from apps.trips.itinerary_views import verified_itinerary_lead
+        itinerary_lead = verified_itinerary_lead(request, trip_id=verified_trip_id) if verified else None
         return render(request, "leads/website_enquiry_received.html", {
+            "itinerary_trip": itinerary_lead.trip if itinerary_lead else None,
             "verified": verified,
             "check_status": check_status,
             "needs_review": needs_review,

@@ -1,0 +1,4 @@
+{% extends "layouts/dashboard.html" %}
+{% load static %}
+{% block styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'core/css/itinerary-editor.css' %}">{% endblock %}
+{% block dashboard_content %}<div class="itinerary-editor">{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}{% block editor %}{% endblock %}</div>{% endblock %}

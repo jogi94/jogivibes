@@ -393,7 +393,7 @@ class ItineraryAdmin(TrackedModelAdminMixin, admin.ModelAdmin):
     search_fields = ("trip__name", "trip__slug")
     autocomplete_fields = ("trip",)
     list_select_related = ("trip",)
-    readonly_fields = ("created", "modified", "created_by", "modified_by")
+    readonly_fields = ("draft_days", "published_days", "created", "modified", "created_by", "modified_by")
 
 
 @admin.register(PackageItem)
