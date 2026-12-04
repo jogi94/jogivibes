@@ -1,6 +1,6 @@
 from django.core.exceptions import ValidationError
-from django.db import transaction
-from apps.leads.enums import LeadStatus, CampaignStatus, AcquisitionSource, LeadInterestLevel
+from django.db import connection, transaction
+from apps.leads.enums import LeadStatus, CampaignStatus
 from apps.leads.models import Lead, LeadStatusHistory, LeadInteraction, Contact, Campaign, LeadPhoneOTP
 from apps.leads.permissions import is_crm_admin, get_accessible_lead
 from django.core.exceptions import PermissionDenied
@@ -10,7 +10,7 @@ from django.utils import timezone
 from datetime import timedelta
 from django.core.exceptions import ImproperlyConfigured
 from apps.leads.twilio_verify import send_sms_verification, check_sms_verification
-from django.db.models import F
+from django.db.models import F, Q
 
 
 @transaction.atomic
@@ -450,54 +450,30 @@ def verify_lead_phone_otp(*, user, lead, phone_number, code):
     return valid and changed == 1
 
 
-def create_public_enquiry(*, user, full_name, phone_number, trip, group_size=1,
-    email="", city="", preferred_departure_month=None, preferred_schedule=None, message=""):
-    """
-    Create an enquiry and record the staff member who entered it.
-    """
-    if not user.is_authenticated or not user.is_staff:
-        raise PermissionDenied("Only logged-in staff can create enquiries.")
-
-    normalized_phone = normalize_phone_number(phone_number)
-    with transaction.atomic():
-        contact, created = Contact.objects.get_or_create(
-            phone_number=normalized_phone,
-            defaults={
-                "full_name": full_name,
-                "email": email,
-                "city": city,
-            },
-        )
-        if not created:
-            contact.full_name = full_name
-            if email:
-                contact.email = email
-            if city:
-                contact.city = city
-            contact.save()
-        email_verified = bool(contact.email) and Lead.objects.filter(
-            contact=contact, email_verified=True, verified_email=contact.email
-        ).exists()
-        phone_verified = Lead.objects.filter(
-            contact=contact, phone_verified=True, verified_phone_number=contact.phone_number
-        ).exists()
-        return Lead.objects.create(
-            created_by=user,
-            modified_by=user,
-            contact=contact,
-            trip=trip,
-            group_size=group_size,
-            source=AcquisitionSource.WEBSITE,
-            status=LeadStatus.NEW,
-            interest_level=LeadInterestLevel.WARM,
-            phone_verified=phone_verified,
-            verified_phone_number=contact.phone_number if phone_verified else "",
-            email_verified=email_verified,
-            verified_email=contact.email if email_verified else "",
-            preferred_departure_month=preferred_departure_month,
-            preferred_schedule=preferred_schedule,
-            preferred_departure_date=(
-                preferred_schedule.start_date if preferred_schedule else None
-            ),
-            notes=message,
-        )
+def enquiry_contact(*, full_name, phone_number, email, city):
+    """Resolve the traveller inside the caller's lead-creation transaction."""
+    # Serialize enquiry creation so concurrent submissions cannot both
+    # pass the phone/email duplicate check.
+    if connection.vendor == "postgresql":
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_xact_lock(%s)", [70625102])
+    existing = Contact.objects.filter(leads__isnull=False)
+    errors = {}
+    if existing.filter(phone_number=phone_number).exists():
+        errors["phone_number"] = "An enquiry already exists for this phone number."
+    if existing.filter(email__iexact=email).exists():
+        errors["email"] = "An enquiry already exists for this email address."
+    elif Contact.objects.filter(email__iexact=email).exclude(phone_number=phone_number).exists():
+        errors["email"] = "This email address is already linked to a contact."
+    if errors:
+        raise ValidationError(errors)
+    contact, created = Contact.objects.get_or_create(
+        phone_number=phone_number,
+        defaults={"full_name": full_name, "email": email, "city": city},
+    )
+    if not created and (
+        " ".join(contact.full_name.casefold().split()) != " ".join(full_name.casefold().split())
+        or contact.email.casefold() != email.casefold()
+    ):
+        raise ValidationError({"phone_number": "This phone number is already linked to a contact."})
+    return contact

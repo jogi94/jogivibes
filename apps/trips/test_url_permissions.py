@@ -12,7 +12,7 @@ class StaffUrlPermissionsTests(TestCase):
         for name, kwargs in (
             ("dashboard", {}),
             ("leads:lead_list", {}),
-            ("leads:leads_enquiry", {}),
+            ("leads:lead_detail", {"pk": 1}),
             ("leads:enquiry_email_waiting", {"pk": 1}),
             ("trips:trip_create", {}),
             ("trips:trip_update", {"slug": "test"}),

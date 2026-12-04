@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="same-origin">
-    <title>Confirm your email | Jogi Vibes</title>
+    <title>{% if result %}Link unavailable{% else %}Verify your email{% endif %} | Jogi Vibes</title>
     <link rel="stylesheet" href="{% static 'core/css/confirmation.css' %}">
     <style>
         .email-confirm__label { margin: 0; color: #247759; font-size: .75rem; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
@@ -16,17 +16,16 @@
         .email-confirm__icon--error { --card-icon-background: #fff1e9; --card-icon-color: #a94e23; }
     </style>
 </head>
-<body class="confirmation-body">
+<body class="confirmation-body"
+      style="--confirmation-background: url('{% static 'images/enquiry_Successful_background.png' %}');">
     <main class="confirmation-page">
         <header class="confirmation-brand">
             <p class="confirmation-brand__name">Jogi Vibes</p>
             <p class="confirmation-brand__tagline">Your journey starts here</p>
         </header>
         <section class="confirmation-card" aria-labelledby="confirmation-title">
-            <div class="confirmation-card__icon{% if result and not verified %} email-confirm__icon--error{% endif %}" aria-hidden="true">
-                {% if result and verified %}
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>
-                {% elif result %}
+            <div class="confirmation-card__icon{% if result %} email-confirm__icon--error{% endif %}" aria-hidden="true">
+                {% if result %}
                     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4m0 4h.01"/></svg>
                 {% else %}
                     <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
@@ -34,17 +33,12 @@
             </div>
             <p class="email-confirm__label">Email verification</p>
             {% if result %}
-                {% if verified %}
-                    <h1 class="confirmation-card__title" id="confirmation-title">Email verified</h1>
-                    <p class="confirmation-card__message">Thank you for confirming your email. Our team can now follow up on your enquiry.</p>
-                {% else %}
-                    <h1 class="confirmation-card__title" id="confirmation-title">Link unavailable</h1>
-                    <p class="confirmation-card__message">This link has expired, already been used or is no longer valid. Please contact the Jogi Vibes team for a new link.</p>
-                {% endif %}
+                <h1 class="confirmation-card__title" id="confirmation-title">Link unavailable</h1>
+                <p class="confirmation-card__message">This link has expired, already been used or is no longer valid. Please contact the Jogi Vibes team for a new link.</p>
             {% else %}
-                <h1 class="confirmation-card__title" id="confirmation-title">Confirm your email</h1>
+                <h1 class="confirmation-card__title" id="confirmation-title">Verify your email</h1>
                 <p class="confirmation-card__message">Please confirm this email address so our team can follow up on your Jogi Vibes enquiry.</p>
-                <form method="post" class="confirmation-card__actions">{% csrf_token %}<button class="email-confirm__button" type="submit">Confirm email <span aria-hidden="true">→</span></button></form>
+                <form method="post" class="confirmation-card__actions">{% csrf_token %}<button class="email-confirm__button" type="submit">Verify email <span aria-hidden="true">→</span></button></form>
                 <p class="email-confirm__note">Didn't request this? You can safely ignore this page.</p>
             {% endif %}
         </section>

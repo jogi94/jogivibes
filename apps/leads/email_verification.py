@@ -15,6 +15,10 @@ from apps.leads.models import Lead
 SALT = "leads.email-verification"
 
 
+def email_fingerprint(email):
+    return hashlib.sha256(email.casefold().encode()).hexdigest()
+
+
 def send_verification_email(lead):
     origin = settings.PUBLIC_SITE_URL
     parts = urlsplit(origin)
@@ -22,23 +26,34 @@ def send_verification_email(lead):
         raise ImproperlyConfigured("DJANGO_PUBLIC_SITE_URL must be an absolute site origin.")
     if not settings.DEBUG and parts.scheme != "https":
         raise ImproperlyConfigured("DJANGO_PUBLIC_SITE_URL must use HTTPS outside debug mode.")
+    recipient = lead.contact.email
+    pending_lead = Lead.objects.filter(pk=lead.pk, contact__email=recipient, email_verified=False)
+    previous_digest = pending_lead.values_list("email_verification_token", flat=True).first()
+    if not recipient or previous_digest is None:
+        return
+
     secret = secrets.token_urlsafe(32)
     digest = hashlib.sha256(secret.encode()).hexdigest()
-    token = signing.dumps({"lead": lead.pk, "secret": secret}, salt=SALT, compress=True)
+    token = signing.dumps({
+        "lead": lead.pk,
+        "secret": secret,
+        "recipient": email_fingerprint(recipient),
+    }, salt=SALT, compress=True)
     link = origin + reverse("leads:confirm_email", kwargs={"token": token})
-    Lead.objects.filter(pk=lead.pk).update(email_verification_token=digest)
+    if not pending_lead.filter(email_verification_token=previous_digest).update(email_verification_token=digest):
+        return
     try:
         sent = send_mail(
             "Verify your Jogi Vibes enquiry email",
-            f"Please confirm your email address for your Jogi Vibes enquiry:\n\n{link}\n\nIf you did not request this, ignore this email.",
+            f"Open this link and select Verify email to confirm your Jogi Vibes enquiry email address:\n\n{link}\n\nIf you did not request this, ignore this email.",
             settings.DEFAULT_FROM_EMAIL,
-            [lead.contact.email],
+            [recipient],
             fail_silently=False,
         )
         if sent != 1:
             raise RuntimeError("Email was not accepted by the email backend.")
     except Exception:
-        Lead.objects.filter(pk=lead.pk, email_verification_token=digest).update(email_verification_token="")
+        pending_lead.filter(email_verification_token=digest).update(email_verification_token=previous_digest)
         raise
 
 
@@ -52,6 +67,8 @@ def verify_email_token(token):
         if not lead:
             return False
         email = lead.contact.email
+        if "recipient" in data and data["recipient"] != email_fingerprint(email):
+            return False
         return bool(Lead.objects.filter(
             pk=data["lead"], contact__email=email, email_verification_token=digest,
             email_verified=False,

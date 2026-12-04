@@ -40,7 +40,7 @@
             <button type="submit">Resend verification email</button>
         </form>
         {% endif %}
-        <div class="email-actions"><a href="{% url 'leads:lead_list' %}">View enquiries</a><a href="{% url 'leads:leads_enquiry' %}">New enquiry</a></div>
+{% if not request.user.is_staff %}        <div class="email-actions"><a href="{% url 'leads:lead_list' %}">View enquiries</a><a href="{% url 'leads:website_enquiry' %}">New enquiry</a></div>{% endif %}
     </div>
 </section>
 <script>

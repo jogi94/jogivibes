@@ -69,10 +69,21 @@
                     <dt>Source</dt>
                     <dd>{{ lead.source }}</dd>
                 </div>
+                {% if lead.enquiry_link %}
                 <div>
-                    <dt>Entered by</dt>
+                    <dt>Link created by</dt>
+                    <dd>{{ lead.enquiry_link.created_by|default:"—" }}</dd>
+                    <dt>Campaign</dt>
+                    <dd>{{ lead.enquiry_link.campaign_name|default:"—" }}</dd>
+                    <dt>Reference person</dt>
+                    <dd>{{ lead.enquiry_link.reference_name|default:"—" }}</dd>
+                </div>
+                {% else %}
+                <div>
+                    <dt>Created by</dt>
                     <dd>{{ lead.created_by|default:"—" }}</dd>
                 </div>
+                {% endif %}
                 <div>
                     <dt>Group Size</dt>
                     <dd>{{ lead.group_size }}</dd>

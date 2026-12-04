@@ -1,3 +1,4 @@
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.test import TestCase, Client, override_settings
@@ -75,6 +76,7 @@ class ContactModelTests(TestCase):
 })
 class PublicEnquiryTests(TestCase):
     def setUp(self):
+        cache.clear()
         self.client = Client()
         self.staff = CustomUser.objects.create_user(
             "9876500000", is_staff=True, username="staff"
@@ -111,40 +113,89 @@ class PublicEnquiryTests(TestCase):
             "preferred_departure_month": self.schedule.start_date.strftime("%Y-%m"),
             "preferred_schedule": str(self.schedule.pk),
             "message": "Vegetarian meals, please.",
+            "consent": "on",
         }
         data.update(overrides)
         return data
 
     def test_get_shows_public_enquiry_form_and_only_published_trips(self):
-        response = self.client.get(reverse("leads:leads_enquiry"))
+        response = self.client.get(reverse("leads:website_enquiry"))
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Published Trek")
         self.assertNotContains(response, "Draft Trek")
         self.assertNotContains(response, "Archived Trek")
 
+    def test_old_enquiry_url_opens_public_form_and_preserves_query(self):
+        self.client.logout()
+        query = f"?trip={self.published_trip.pk}&utm_source=group"
+        response = self.client.get(reverse("leads:leads_enquiry") + query, follow=True)
+        self.assertEqual(response.redirect_chain, [(reverse("leads:website_enquiry") + query, 302)])
+        self.assertTemplateUsed(response, "leads/website_enquiry.html")
+        self.assertContains(response, "<title>Enquiry | Jogi Vibes</title>")
+
+    @patch("apps.leads.views.send_verification_email")
+    def test_old_post_preserves_the_form_body_and_uses_public_receipt(self, send):
+        self.client.logout()
+        response = self.client.post(reverse("leads:leads_enquiry"), self.post_data(), follow=True)
+        self.assertEqual(response.redirect_chain, [
+            (reverse("leads:website_enquiry"), 307),
+            (reverse("leads:website_enquiry_success"), 302),
+        ])
+        self.assertIsNone(Lead.objects.get().created_by_id)
+        send.assert_called_once()
+
     @patch("apps.leads.views.send_verification_email")
     def test_valid_post_creates_unverified_lead_then_sends_email(self, send_email):
-        response = self.client.post(reverse("leads:leads_enquiry"), self.post_data())
+        response = self.client.post(reverse("leads:website_enquiry"), self.post_data())
 
         contact = Contact.objects.get(phone_number="+919876543210")
         lead = Lead.objects.get(contact=contact)
-        self.assertRedirects(response, reverse("leads:enquiry_email_waiting", kwargs={"pk": lead.pk}))
+        self.assertRedirects(response, reverse("leads:website_enquiry_success"))
         self.assertEqual(lead.trip, self.published_trip)
         self.assertEqual(lead.source, AcquisitionSource.WEBSITE)
         self.assertEqual(lead.status, LeadStatus.NEW)
         self.assertEqual(lead.group_size, 3)
         self.assertEqual(lead.preferred_departure_month, self.schedule.start_date.replace(day=1))
         self.assertEqual(lead.notes, "Vegetarian meals, please.")
-        self.assertEqual(lead.created_by, self.staff)
+        self.assertIsNone(lead.created_by)
         self.assertFalse(lead.phone_verified)
         send_email.assert_called_once()
+
+    @patch("apps.leads.views.send_verification_email")
+    def test_repeated_staff_enquiry_is_rejected_by_phone_or_email(self, send_email):
+        url = reverse("leads:website_enquiry")
+        self.client.post(url, self.post_data())
+        for overrides, fields in (
+            ({}, {"phone_number", "email"}),
+            ({"phone_number": "+919876543210", "email": "different@example.com"}, {"phone_number"}),
+            ({"phone_number": "9876543211", "email": "ASHA@example.com"}, {"email"}),
+        ):
+            with self.subTest(overrides=overrides):
+                cache.clear()
+                response = self.client.post(url, self.post_data(**overrides))
+                self.assertEqual(set(response.context["form"].errors), fields)
+                if "phone_number" in fields:
+                    self.assertFormError(response.context["form"], "phone_number", "An enquiry already exists for this phone number.")
+                if "email" in fields:
+                    self.assertFormError(response.context["form"], "email", "An enquiry already exists for this email address.")
+                self.assertEqual(Lead.objects.count(), 1)
+                self.assertEqual(Contact.objects.count(), 1)
+        self.assertEqual(send_email.call_count, 1)
+
+    @patch("apps.leads.views.send_verification_email")
+    def test_staff_email_page_hides_enquiry_buttons(self, send_email):
+        self.client.post(reverse("leads:website_enquiry"), self.post_data())
+        response = self.client.get(reverse("leads:website_enquiry_success"))
+        self.assertContains(response, "Resend verification email")
+        self.assertNotContains(response, "View enquiries")
+        self.assertNotContains(response, "New enquiry")
 
     def test_unpublished_trip_ids_are_rejected_without_records(self):
         for trip in (self.draft_trip, self.archived_trip):
             with self.subTest(status=trip.status):
                 response = self.client.post(
-                    reverse("leads:leads_enquiry"), self.post_data(trip=str(trip.pk))
+                    reverse("leads:website_enquiry"), self.post_data(trip=str(trip.pk))
                 )
                 self.assertEqual(response.status_code, 200)
                 self.assertIn("trip", response.context["form"].errors)
@@ -158,7 +209,7 @@ class PublicEnquiryTests(TestCase):
         ):
             with self.subTest(field=field):
                 response = self.client.post(
-                    reverse("leads:leads_enquiry"), self.post_data(**overrides)
+                    reverse("leads:website_enquiry"), self.post_data(**overrides)
                 )
                 self.assertEqual(response.status_code, 200)
                 self.assertIn(field, response.context["form"].errors)
@@ -167,7 +218,7 @@ class PublicEnquiryTests(TestCase):
 
     def test_required_fields_are_validated_without_records(self):
         response = self.client.post(
-            reverse("leads:leads_enquiry"),
+            reverse("leads:website_enquiry"),
             {"full_name": "", "phone_number": "", "trip": ""},
         )
 
@@ -181,22 +232,23 @@ class PublicEnquiryTests(TestCase):
         self.assertEqual(Lead.objects.count(), 0)
 
     @patch("apps.leads.views.send_verification_email")
-    def test_contact_is_reused_for_returning_phone_number(self, send_email):
-        self.client.post(reverse("leads:leads_enquiry"), self.post_data())
+    def test_returning_phone_does_not_create_another_lead(self, send_email):
+        self.client.post(reverse("leads:website_enquiry"), self.post_data())
+        cache.clear()
         self.client.post(
-            reverse("leads:leads_enquiry"),
+            reverse("leads:website_enquiry"),
             self.post_data(full_name="Asha R.", trip=str(self.published_trip.pk)),
         )
 
         self.assertEqual(Contact.objects.count(), 1)
-        self.assertEqual(Lead.objects.count(), 2)
+        self.assertEqual(Lead.objects.count(), 1)
 
     def test_filled_honeypot_returns_success_without_crm_records(self):
         response = self.client.post(
-            reverse("leads:leads_enquiry"), self.post_data(website="spam.example")
+            reverse("leads:website_enquiry"), self.post_data(website="spam.example")
         )
 
-        self.assertRedirects(response, reverse("leads:enquiry_success"), fetch_redirect_response=False)
+        self.assertRedirects(response, reverse("leads:website_enquiry_success"), fetch_redirect_response=False)
         self.assertEqual(Contact.objects.count(), 0)
         self.assertEqual(Lead.objects.count(), 0)
 

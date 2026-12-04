@@ -1,1 +1,68 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Enquiry received | Jogi Vibes</title><style>body{margin:0;background:#12352b;font:16px system-ui;color:#193b2f;display:grid;min-height:100vh;place-items:center}.card{background:white;border-radius:20px;padding:3rem;max-width:36rem;margin:1rem;text-align:center}a{color:#176b50}</style></head><body><main class="card"><h1>Thank you for your enquiry</h1><p>Our team will review your details and get in touch. If you receive a verification email, please open the link to confirm your address.</p><p>Your enquiry does not reserve a seat.</p><a href="/">Back to Jogi Vibes</a></main></body></html>
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% if verified %}Email verified{% elif needs_review %}Enquiry received{% else %}Verify your email{% endif %} | Jogi Vibes</title>
+    <link rel="stylesheet" href="{% static 'core/css/confirmation.css' %}">
+    {% if check_status %}
+        <script src="{% static 'core/js/website-enquiry-status.js' %}" defer></script>
+    {% endif %}
+</head>
+<body class="confirmation-body"
+      style="--confirmation-background: url('{% static 'images/enquiry_Successful_background.png' %}');">
+    <main class="confirmation-page">
+        <header class="confirmation-brand">
+            <p class="confirmation-brand__name">Jogi Vibes</p>
+            <p class="confirmation-brand__tagline">Hills &amp; Beaches</p>
+        </header>
+        <section class="confirmation-card{% if not verified %} confirmation-card--pending{% endif %}"
+                 aria-labelledby="confirmation-title"
+                 {% if check_status %}data-verification-status-url="{% url 'leads:website_enquiry_success' %}?status=1"{% endif %}>
+            <div class="confirmation-card__icon" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                     stroke-linejoin="round" focusable="false">
+                    {% if verified %}
+                        <path d="m5 12 4 4L19 6"/>
+                    {% else %}
+                        <rect x="3" y="5" width="18" height="14" rx="2"/>
+                        <path d="m3 7 9 6 9-6"/>
+                    {% endif %}
+                </svg>
+            </div>
+            <h1 class="confirmation-card__title" id="confirmation-title">{% if verified %}Email verified{% elif needs_review %}Enquiry received{% else %}Verify your email{% endif %}</h1>
+            <p class="confirmation-card__message">
+                {% if verified %}Thank you for your enquiry!{% else %}We’ve received your enquiry.{% endif %}
+                <strong>Our team will contact you about your trip.</strong>
+            </p>
+            {% if verified %}
+                <p class="confirmation-card__note">Seats are reserved when a booking is confirmed.</p>
+            {% elif needs_review %}
+                <p class="confirmation-card__message">Please <a href="{% url 'contact' %}">contact our team</a> to confirm your enquiry details before email verification.</p>
+            {% else %}
+                <p class="confirmation-card__message">
+                    Check {% if submitted_email %}<strong class="confirmation-card__email"><bdi>{{ submitted_email }}</bdi></strong>{% else %}your inbox{% endif %}
+                    for the email from Jogi Vibes and select <strong>Verify email</strong> to confirm your address.
+                </p>
+                <p class="confirmation-card__note">Can’t find the email? Check your spam or junk folder, or <a href="{% url 'contact' %}">contact our team</a> for help.</p>
+                {% if resend_requested %}
+                    <p class="confirmation-card__note" role="status">Resend requested. If a verification email hasn’t arrived after five minutes, contact our team for help.</p>
+                {% endif %}
+            {% endif %}
+            <div class="confirmation-card__actions{% if check_status %} confirmation-card__actions--resend{% endif %}">
+                {% if not request.user.is_staff %}
+                    <a class="confirmation-card__button" href="{% url 'leads:website_enquiry' %}">New enquiry</a>
+                {% endif %}
+                {% if check_status %}
+                    <form method="post" action="{% url 'leads:website_enquiry_success' %}">
+                        {% csrf_token %}
+                        <button class="confirmation-card__button" type="submit">Resend verification email</button>
+                    </form>
+                {% endif %}
+            </div>
+        </section>
+    </main>
+</body>
+</html>

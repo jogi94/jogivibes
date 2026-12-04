@@ -1,0 +1,29 @@
+.public-enquiry-form .errorlist,
+.enquiry-link-error {
+    color: #a42222;
+    font-size: 0.9375rem;
+    line-height: 1.45;
+}
+
+.public-enquiry-form .errorlist {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.public-enquiry-form .lead-form-field [aria-invalid="true"] {
+    border-color: #a42222;
+    scroll-margin-block: 7rem;
+}
+
+.public-enquiry-form .enquiry-consent {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.5rem;
+}
+
+.public-enquiry-form .enquiry-consent input {
+    flex: none;
+    width: auto;
+    margin: 0;
+}

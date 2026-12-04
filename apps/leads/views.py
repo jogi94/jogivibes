@@ -1,16 +1,16 @@
 from datetime import date
+import hashlib
 import logging
 from django.conf import settings
-from django.contrib import messages
 from django.core.cache import cache
-from django.db.models import Q
+from django.db.models import F, Q
 from django.db import transaction
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.views.generic import ListView, DetailView, FormView, TemplateView, DeleteView
 from dynamic_preferences.registries import global_preferences_registry
 from apps.bookings.services.manual_advance import quote_for_payment_request
 from apps.trips.models import Trip
-from apps.leads.models import Lead, Contact
+from apps.leads.models import Lead, Contact, EnquiryLink
 from apps.leads.permissions import get_accessible_leads, get_accessible_lead
 from apps.leads.selectors import get_enquiry_departure_schedules
 from django.core.exceptions import ValidationError
@@ -21,10 +21,10 @@ from django.shortcuts import get_object_or_404, render
 from django.views import View
 from django.views.decorators.cache import never_cache
 from django.utils.decorators import method_decorator
-from apps.leads.email_verification import send_verification_email, verify_email_token
+from apps.leads.email_verification import email_fingerprint, send_verification_email, verify_email_token
 from apps.leads.forms import (
+    EnquiryLinkForm,
     LeadInteractionForm,
-    PublicEnquiryForm,
     WebsiteEnquiryForm,
     ManualAdvanceForm,
     LeadReassignmentForm,
@@ -34,8 +34,8 @@ from apps.leads.forms import (
     EnquiryPhoneUpdateForm,
 )
 from apps.leads.services import (
+    enquiry_contact,
     record_lead_interaction,
-    create_public_enquiry,
     change_lead_status,
     send_lead_phone_otp,
     verify_lead_phone_otp,
@@ -47,6 +47,35 @@ from django.core.exceptions import ImproperlyConfigured
 from django.core import signing
 
 logger = logging.getLogger(__name__)
+WEBSITE_ENQUIRY_SESSION_KEY = "website_enquiry_lead_id"
+WEBSITE_ENQUIRY_EMAIL_KEY = "website_enquiry_email"
+WEBSITE_ENQUIRY_EMAIL_FINGERPRINT_KEY = "website_enquiry_email_fingerprint"
+WEBSITE_ENQUIRY_RESEND_KEY = "website_enquiry_resend_requested"
+
+
+class CreateEnquiryLinkView(LoginRequiredMixin, UserPassesTestMixin, FormView):
+    template_name = "leads/create_enquiry_link.html"
+    form_class = EnquiryLinkForm
+
+    def test_func(self):
+        return self.request.user.is_active and self.request.user.is_staff
+
+    def form_valid(self, form):
+        link = EnquiryLink.objects.create(created_by=self.request.user, **form.cleaned_data)
+        url = self.request.build_absolute_uri(reverse("leads:website_enquiry")) + "?ref=" + str(link.token)
+        return self.render_to_response(self.get_context_data(form=form, share_url=url))
+
+
+def allow_verification_delivery(key):
+    # Console mail stays in the development terminal, so immediate retries are safe.
+    if settings.DEBUG and settings.EMAIL_BACKEND == "django.core.mail.backends.console.EmailBackend":
+        return True
+    return cache.add(key, True, 300)
+
+
+def legacy_enquiry(request):
+    url = reverse("leads:website_enquiry", query=request.GET)
+    return redirect(url, preserve_request=request.method == "POST")
 
 
 class WebsiteEnquiryView(FormView):
@@ -55,53 +84,166 @@ class WebsiteEnquiryView(FormView):
     form_class = WebsiteEnquiryForm
     success_url = reverse_lazy("leads:website_enquiry_success")
 
+    def get_attribution(self):
+        token = self.request.GET.get("ref", "")
+        if not token:
+            return None
+        try:
+            return EnquiryLink.objects.select_related("trip", "created_by").filter(
+                token=token, trip__status="published"
+            ).first()
+        except (ValueError, ValidationError):
+            return None
+
     def get_initial(self):
         initial = super().get_initial()
-        initial["trip"] = self.request.GET.get("trip", "")
+        link = self.get_attribution()
+        initial["trip"] = link.trip_id if link else self.request.GET.get("trip", "")
         return initial
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["departure_schedules"] = get_enquiry_departure_schedules()
         context["light_navigation"] = True
+        context["invalid_enquiry_link"] = "ref" in self.request.GET and not self.get_attribution()
         return context
 
     def form_valid(self, form):
         data = form.cleaned_data
+        link = self.get_attribution()
+        if "ref" in self.request.GET and not link:
+            form.add_error(None, "This enquiry link is invalid or no longer available. Please use the general enquiry form.")
+            return self.form_invalid(form)
+        if link and data["trip"].pk != link.trip_id:
+            form.add_error("trip", "Please use the trip selected for this link.")
+            return self.form_invalid(form)
         if data["website"]:
+            self.request.session.pop(WEBSITE_ENQUIRY_SESSION_KEY, None)
+            self.request.session.pop(WEBSITE_ENQUIRY_EMAIL_KEY, None)
+            self.request.session.pop(WEBSITE_ENQUIRY_EMAIL_FINGERPRINT_KEY, None)
             return redirect(self.success_url)
         # Use the direct peer address, never a client-supplied forwarding header.
-        import hashlib
         ip = self.request.META.get("REMOTE_ADDR", "unknown")
-        key = "public-enquiry:" + hashlib.sha256(ip.encode()).hexdigest()
-        if not cache.add(key, 1, 60):
-            form.add_error(None, "Please wait a minute before sending another enquiry.")
-            return self.form_invalid(form)
+        local_development = settings.DEBUG and ip in {"127.0.0.1", "::1"}
+        if not local_development:
+            key = "public-enquiry:" + hashlib.sha256(ip.encode()).hexdigest()
+            if not cache.add(key, 1, 60):
+                form.add_error(None, "Please wait a minute before sending another enquiry.")
+                return self.form_invalid(form)
         with transaction.atomic():
-            contact, created = Contact.objects.get_or_create(
-                phone_number=data["phone_number"],
-                defaults={"full_name": data["full_name"], "email": data["email"], "city": data["city"]},
-            )
-            notes = data["message"]
-            if not created:
-                # Keep submitted information for staff review, without altering a different person's record.
-                notes = (f"Website submission — name: {data['full_name']}; email: {data['email']}; "
-                         f"city: {data['city']}\n\n{notes}")
+            try:
+                contact = enquiry_contact(
+                    phone_number=data["phone_number"], full_name=data["full_name"],
+                    email=data["email"], city=data["city"],
+                )
+            except ValidationError as error:
+                form.add_error(None, error)
+                return self.form_invalid(form)
             lead = Lead.objects.create(
                 contact=contact, trip=data["trip"], group_size=data["group_size"],
+                enquiry_link=link, created_by_id=link.created_by_id if link else None,
+                assigned_to_id=link.created_by_id if link else None,
                 source="WEBSITE", preferred_schedule=data["preferred_schedule"],
                 preferred_departure_month=data["preferred_departure_month"],
                 preferred_departure_date=getattr(data["preferred_schedule"], "start_date", None) or data.get("visit_start"),
-                notes=notes,
+                notes=data["message"],
             )
+        submitted_email = data["email"]
+        fingerprint = email_fingerprint(submitted_email)
+        self.request.session[WEBSITE_ENQUIRY_SESSION_KEY] = lead.pk
+        self.request.session[WEBSITE_ENQUIRY_EMAIL_KEY] = submitted_email
+        self.request.session[WEBSITE_ENQUIRY_EMAIL_FINGERPRINT_KEY] = fingerprint
         # Do not send mail to a prior contact's address when the submission differs.
-        email_key = "enquiry-mail:" + hashlib.sha256(data["email"].casefold().encode()).hexdigest()
-        if contact.email.casefold() == data["email"].casefold() and cache.add(email_key, 1, 300):
+        email_key = f"enquiry-mail:{fingerprint}"
+        if email_fingerprint(contact.email) == fingerprint and allow_verification_delivery(email_key):
             try:
                 send_verification_email(lead)
             except Exception:
+                cache.delete(email_key)
                 logger.exception("Unable to send public enquiry verification email")
+        elif settings.DEBUG:
+            logger.warning("Public enquiry %s: verification skipped (address mismatch or delivery cooldown).", lead.pk)
         return redirect(self.success_url)
+
+
+@method_decorator(never_cache, name="dispatch")
+class WebsiteEnquiryReceivedView(View):
+    def get(self, request):
+        lead_id = request.session.get(WEBSITE_ENQUIRY_SESSION_KEY)
+        verified = lead_id is not None and Lead.objects.filter(
+            pk=lead_id,
+            email_verified=True,
+            verified_email=F("contact__email"),
+        ).exclude(verified_email="").exists()
+
+        if request.GET.get("status") == "1":
+            return JsonResponse({"verified": verified})
+
+        check_status = lead_id is not None and not verified
+        submitted_email = ""
+        needs_review = False
+        if check_status:
+            submitted_email = self.get_submitted_email(request, lead_id)
+            contact_email = Lead.objects.filter(pk=lead_id).values_list("contact__email", flat=True).first()
+            fingerprint = request.session.get(WEBSITE_ENQUIRY_EMAIL_FINGERPRINT_KEY)
+            needs_review = bool(fingerprint and email_fingerprint(contact_email or "") != fingerprint)
+            check_status = not needs_review
+        else:
+            request.session.pop(WEBSITE_ENQUIRY_EMAIL_KEY, None)
+
+        return render(request, "leads/website_enquiry_received.html", {
+            "verified": verified,
+            "check_status": check_status,
+            "needs_review": needs_review,
+            "submitted_email": submitted_email,
+            "resend_requested": request.session.pop(WEBSITE_ENQUIRY_RESEND_KEY, False),
+        })
+
+    def get_submitted_email(self, request, lead_id):
+        submitted_email = request.session.get(WEBSITE_ENQUIRY_EMAIL_KEY)
+        if submitted_email:
+            return submitted_email
+
+        # Older receipts kept only a fingerprint. Reveal the address only if it matches.
+        fingerprint = request.session.get(WEBSITE_ENQUIRY_EMAIL_FINGERPRINT_KEY)
+        if fingerprint:
+            contact_email = Lead.objects.filter(pk=lead_id).values_list("contact__email", flat=True).first()
+            if contact_email and email_fingerprint(contact_email) == fingerprint:
+                return contact_email
+        return ""
+
+    def post(self, request):
+        lead_id = request.session.get(WEBSITE_ENQUIRY_SESSION_KEY)
+        if lead_id is None:
+            return redirect("leads:website_enquiry")
+
+        lead = Lead.objects.select_related("contact").filter(
+            Q(created_by__isnull=True) | Q(enquiry_link__isnull=False),
+            pk=lead_id, source="WEBSITE",
+        ).first()
+        if lead and not lead.email_verified and lead.contact.email:
+            recipient = email_fingerprint(lead.contact.email)
+            fingerprint = request.session.get(WEBSITE_ENQUIRY_EMAIL_FINGERPRINT_KEY)
+            if fingerprint is None:
+                # Older receipts can only resend a link that was already issued for this lead.
+                matches_submission = bool(lead.email_verification_token)
+            else:
+                matches_submission = recipient == fingerprint
+
+            resend_key = f"enquiry-mail-resend:{recipient}"
+            if matches_submission and allow_verification_delivery(resend_key):
+                try:
+                    send_verification_email(lead)
+                except Exception:
+                    cache.delete(resend_key)
+                    logger.exception("Unable to resend public enquiry verification email")
+            elif settings.DEBUG:
+                logger.warning("Public enquiry %s: resend skipped (%s).", lead.pk,
+                               "address mismatch" if not matches_submission else "delivery cooldown")
+
+        # Keep feedback identical when delivery is skipped to avoid revealing contact matches.
+        request.session[WEBSITE_ENQUIRY_RESEND_KEY] = True
+        return redirect("leads:website_enquiry_success")
 
 
 def superuser_lead_deletion_enabled():
@@ -412,40 +554,6 @@ class LeadInteractionCreateView(LoginRequiredMixin, FormView):
 
 
 
-class PublicEnquiryView(LoginRequiredMixin, UserPassesTestMixin, FormView):
-    template_name = "leads/public_enquiry.html"
-    form_class = PublicEnquiryForm
-    success_url = reverse_lazy("leads:enquiry_success")
-
-    def test_func(self):
-        return self.request.user.is_staff
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context["departure_schedules"] = get_enquiry_departure_schedules()
-        return context
-
-    def form_valid(self, form):
-        if not form.cleaned_data.get("website"):
-            form.cleaned_data.pop("website", None)
-            form.cleaned_data.pop("joining_point", None)
-            lead = create_public_enquiry(
-                user=self.request.user,
-                **form.cleaned_data,
-            )
-            if lead.email_verified:
-                messages.success(self.request, "Enquiry saved. This contact’s email was already verified.")
-                return redirect("leads:lead_list")
-            try:
-                send_verification_email(lead)
-                self.request.session["lead_email_message"] = "Verification email sent."
-            except Exception:
-                logger.exception("Unable to send enquiry verification email")
-                self.request.session["lead_email_message"] = "Enquiry saved, but the email could not be sent. Please try again."
-            return redirect("leads:enquiry_email_waiting", pk=lead.pk)
-        return super().form_valid(form)
-
-
 @method_decorator(never_cache, name="dispatch")
 class EnquiryEmailWaitingView(LoginRequiredMixin, UserPassesTestMixin, View):
     def test_func(self):
@@ -492,8 +600,11 @@ class EnquiryEmailConfirmView(View):
 
     def post(self, request, token):
         verified = verify_email_token(token)
-        response = render(request, "leads/enquiry_confirm_email.html", {"result": True, "verified": verified}, status=200 if verified else 400)
-        response["Referrer-Policy"] = "same-origin"
+        if verified:
+            response = render(request, "leads/website_enquiry_received.html", {"verified": True})
+        else:
+            response = render(request, "leads/enquiry_confirm_email.html", {"result": True}, status=400)
+        response["Referrer-Policy"] = "no-referrer"
         return response
 
 

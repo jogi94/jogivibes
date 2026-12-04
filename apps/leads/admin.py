@@ -29,6 +29,9 @@ class LeadAdmin(admin.ModelAdmin):
         "status",
         "interest_level",
         "assigned_to",
+        "link_generator",
+        "link_campaign",
+        "link_reference",
         "next_follow_up_date",
     )
     list_filter = ("status", "interest_level", "trip")
@@ -40,6 +43,9 @@ class LeadAdmin(admin.ModelAdmin):
         "contact",
         "trip",
         "campaign",
+        "link_generator",
+        "link_campaign",
+        "link_reference",
         "group_size",
         "preferred_departure_month",
         "preferred_schedule",
@@ -56,8 +62,20 @@ class LeadAdmin(admin.ModelAdmin):
         "modified_by",
     )
 
+    @admin.display(description="Link created by")
+    def link_generator(self, obj):
+        return obj.enquiry_link.created_by if obj.enquiry_link_id else None
+
+    @admin.display(description="Link campaign")
+    def link_campaign(self, obj):
+        return obj.enquiry_link.campaign_name if obj.enquiry_link_id else ""
+
+    @admin.display(description="Reference person")
+    def link_reference(self, obj):
+        return obj.enquiry_link.reference_name if obj.enquiry_link_id else ""
+
     def get_queryset(self, request):
-        queryset = super().get_queryset(request)
+        queryset = super().get_queryset(request).select_related("enquiry_link__created_by")
         return queryset.filter(
             pk__in=get_accessible_leads(request.user).values("pk")
         )

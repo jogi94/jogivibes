@@ -94,28 +94,72 @@
     line-height: 1.65;
 }
 
+.confirmation-card__email {
+    overflow-wrap: anywhere;
+}
+
+.confirmation-card--pending {
+    --card-icon-color: #8c471c;
+    --card-icon-background: #fff0df;
+
+    border-block-start: 0.3rem solid #bb6e38;
+}
+
+.confirmation-card__note {
+    max-inline-size: 38ch;
+    margin: 0;
+    color: #515950;
+    font-size: 0.875rem;
+    line-height: 1.55;
+}
+
+.confirmation-card__note a {
+    color: #256044;
+}
+
 .confirmation-card__actions {
     margin-block-start: 0.5rem;
 }
 
-.confirmation-card__link {
+.confirmation-card__actions--resend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+}
+
+.confirmation-card__link,
+.confirmation-card__button {
+    box-sizing: border-box;
     display: inline-flex;
     align-items: center;
     min-block-size: 2.75rem;
-    padding-inline: 1.25rem;
+    padding: 0.5rem 1.25rem;
     border: 1px solid currentColor;
     border-radius: 0.65rem;
     color: var(--card-accent);
+    font: inherit;
     font-weight: 600;
     text-decoration: none;
 }
 
+.confirmation-card__button,
 .confirmation-card__link:hover {
     background: var(--card-accent);
+    border-color: var(--card-accent);
     color: #fff;
 }
 
-.confirmation-card__link:focus-visible {
+.confirmation-card__button {
+    cursor: pointer;
+}
+
+.confirmation-card__button:hover {
+    background: #783616;
+}
+
+.confirmation-card__link:focus-visible,
+.confirmation-card__button:focus-visible {
     outline: 2px solid var(--card-accent);
     outline-offset: 4px;
 }

@@ -17,10 +17,8 @@
             <h1>Leads</h1>
             <p>Manage enquiries and customer follow-ups.</p>
         </div>
-        <button><a class="dashboard-nav-link" href="{% url 'leads:leads_enquiry' %}">
-            <i class=""></i>
-            <span>Add New Lead</span>
-        </a></button>
+        <a class="dashboard-nav-link" href="{% url 'leads:create_enquiry_link' %}">Create enquiry link</a>
+        <a class="dashboard-nav-link" href="{% url 'leads:website_enquiry' %}" target="_blank" rel="noopener">Add New Lead</a>
     </div>
 
     <form method="get" class="lead-filters">

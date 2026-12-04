@@ -20,6 +20,16 @@ from django.contrib.auth import get_user_model
 from apps.trips.models import Package
 
 
+class EnquiryLinkForm(forms.Form):
+    trip = forms.ModelChoiceField(queryset=Trip.objects.none())
+    campaign_name = forms.CharField(max_length=255, required=False, label="Campaign name")
+    reference_name = forms.CharField(max_length=255, required=False, label="Reference person's name")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["trip"].queryset = Trip.objects.filter(status=TripStatus.PUBLISHED)
+
+
 class LeadInteractionForm(forms.Form):
     interaction_date = forms.DateTimeField(
         input_formats=["%Y-%m-%dT%H:%M"],
@@ -37,7 +47,7 @@ class LeadInteractionForm(forms.Form):
     next_follow_up_date = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}))
 
 
-class PublicEnquiryForm(forms.Form):
+class WebsiteEnquiryForm(forms.Form):
     full_name = forms.CharField(max_length=255, label="Full Name",
         widget=forms.TextInput(attrs={
             "placeholder": "Enter your full name",
@@ -56,7 +66,7 @@ class PublicEnquiryForm(forms.Form):
             "placeholder": "Your city",
         }))
     trip = forms.ModelChoiceField(queryset=Trip.objects.none(), label="Interested Trip")
-    group_size = forms.IntegerField(min_value=1, initial=1, label="Number of Travelers")
+    group_size = forms.IntegerField(min_value=1, max_value=10, initial=1, label="Number of Travelers")
     joining_point = forms.ChoiceField(
         choices=[("", "Select a departure city")], label="Departure City"
     )
@@ -79,6 +89,8 @@ class PublicEnquiryForm(forms.Form):
         label="",
     )
 
+    consent = forms.BooleanField(label="I agree to be contacted about this enquiry")
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["trip"].queryset = Trip.objects.filter(
@@ -86,6 +98,9 @@ class PublicEnquiryForm(forms.Form):
         )
         trip_id = self.data.get("trip") if self.is_bound else self.initial.get("trip")
         schedules = enquiry_schedules_for_trip(trip_id)
+        if not schedules.exclude(joining_point="").exists():
+            for name in ("joining_point", "preferred_departure_month", "preferred_schedule"):
+                self.fields[name].required = False
         if str(trip_id or "").isdigit():
             self.fields["joining_point"].choices = [
                 ("", "Select a departure city"),
@@ -112,33 +127,14 @@ class PublicEnquiryForm(forms.Form):
         )
 
     def clean_preferred_departure_month(self):
-        return date.fromisoformat(f"{self.cleaned_data['preferred_departure_month']}-01")
+        month = self.cleaned_data["preferred_departure_month"]
+        return date.fromisoformat(f"{month}-01") if month else None
 
     def clean_phone_number(self):
         try:
             return normalize_phone_number(self.cleaned_data["phone_number"])
         except ValidationError as error:
             raise forms.ValidationError(error.messages)
-
-
-class WebsiteEnquiryForm(PublicEnquiryForm):
-    consent = forms.BooleanField(label="I agree to be contacted about this enquiry")
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["group_size"].max_value = 10
-
-
-        # The catalogue also accepts interest before a schedule is announced.
-        trip_id = self.data.get("trip") if self.is_bound else self.initial.get("trip")
-        if not enquiry_schedules_for_trip(trip_id).exclude(joining_point="").exists():
-            for name in ("joining_point", "preferred_departure_month", "preferred_schedule"):
-                self.fields[name].required = False
-
-    def clean_preferred_departure_month(self):
-        if self.cleaned_data.get("preferred_departure_month"):
-            return super().clean_preferred_departure_month()
-        return None
 
 
 class KumbhEnquiryForm(WebsiteEnquiryForm):

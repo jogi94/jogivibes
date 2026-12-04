@@ -1,15 +1,18 @@
 from datetime import timedelta
+from unittest.mock import patch
 
+from django.conf import settings
 from django.core import mail
 from django.core.cache import cache
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.core import signing
 from django.utils import timezone
 
 from apps.bookings.enums import TripScheduleStatus
 from apps.bookings.models import BookingHold, CapacityPool, TripSchedule
-from apps.leads.models import Lead
+from apps.leads.models import Contact, Lead
+from apps.leads.views import WEBSITE_ENQUIRY_EMAIL_KEY
 from apps.trips.enums import TripStatus
 from apps.trips.models import Destination, Package, Pricing, SchedulePackage, Trip
 from apps.users.models import CustomUser
@@ -37,6 +40,133 @@ class WebsiteEnquiryTests(TestCase):
         staff = CustomUser.objects.create_user("9876500000", is_staff=True, username="staff")
         self.client.force_login(staff)
         self.assertContains(self.client.get(reverse("leads:lead_list")), "Traveller")
+
+    def test_receipt_shows_success_after_email_confirmation_in_another_browser(self):
+        receipt_url = reverse("leads:website_enquiry_success")
+        status_url = f"{receipt_url}?status=1"
+        self.client.post(reverse("leads:website_enquiry"), self.data)
+
+        pending_receipt = self.client.get(receipt_url)
+        self.assertContains(pending_receipt, "Verify your email</h1>")
+        self.assertContains(pending_receipt, "Our team will contact you about your trip.")
+        self.assertContains(pending_receipt, f'<bdi>{self.data["email"]}</bdi>')
+        self.assertContains(pending_receipt, f'href="{reverse("leads:website_enquiry")}">New enquiry</a>')
+        self.assertNotContains(pending_receipt, "Back to Jogi Vibes")
+        self.assertNotContains(Client().get(receipt_url), self.data["email"])
+        self.assertEqual(self.client.get(status_url).json(), {"verified": False})
+
+        confirmation_url = mail.outbox[0].body.split("https://example.com", 1)[1].split()[0]
+        email_browser = Client()
+        self.assertContains(email_browser.get(confirmation_url), "Verify email")
+        self.assertEqual(self.client.get(status_url).json(), {"verified": False})
+        self.assertContains(email_browser.post(confirmation_url), "Thank you for your enquiry!")
+
+        status = self.client.get(status_url)
+        self.assertEqual(status.json(), {"verified": True})
+        self.assertIn("no-store", status.headers["Cache-Control"])
+        receipt = self.client.get(receipt_url)
+        self.assertContains(receipt, "Email verified</h1>")
+        self.assertContains(receipt, "Our team will contact you about your trip.")
+        self.assertContains(receipt, f'href="{reverse("leads:website_enquiry")}"')
+        self.assertNotContains(receipt, "Resend verification email")
+        self.assertNotContains(receipt, self.data["email"])
+        self.assertEqual(email_browser.get(status_url).json(), {"verified": False})
+
+    def test_public_resend_requires_session_and_csrf_and_is_rate_limited(self):
+        form_url = reverse("leads:website_enquiry")
+        receipt_url = reverse("leads:website_enquiry_success")
+        browser = Client(enforce_csrf_checks=True)
+        browser.get(form_url)
+        csrf = browser.cookies["csrftoken"].value
+        browser.post(form_url, {**self.data, "csrfmiddlewaretoken": csrf})
+
+        self.assertContains(browser.get(receipt_url), "Resend verification email")
+        self.assertNotContains(Client().get(receipt_url), "Resend verification email")
+        self.assertRedirects(Client().post(receipt_url), form_url)
+        self.assertEqual(browser.post(receipt_url).status_code, 403)
+        self.assertEqual(len(mail.outbox), 1)
+
+        self.assertRedirects(
+            browser.post(receipt_url, {"csrfmiddlewaretoken": csrf}),
+            receipt_url,
+            fetch_redirect_response=False,
+        )
+        self.assertContains(browser.get(receipt_url), "Resend requested.")
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(mail.outbox[-1].to, [self.data["email"]])
+        session = browser.session
+        session.pop(WEBSITE_ENQUIRY_EMAIL_KEY)
+        session.save()
+        self.assertContains(browser.get(receipt_url), self.data["email"])
+        browser.post(receipt_url, {"csrfmiddlewaretoken": csrf})
+        self.assertEqual(len(mail.outbox), 2)
+
+    @patch("apps.leads.views.send_verification_email")
+    def test_resend_cannot_send_to_an_existing_contact_with_a_different_email(self, send):
+        Contact.objects.create(
+            full_name="Existing contact", phone_number=self.data["phone_number"], email="other@example.com",
+        )
+        receipt_url = reverse("leads:website_enquiry_success")
+        response = self.client.post(reverse("leads:website_enquiry"), self.data)
+        self.assertIn("phone_number", response.context["form"].errors)
+        self.assertNotContains(response, "other@example.com")
+        self.assertFalse(Lead.objects.exists())
+        self.assertRedirects(self.client.post(receipt_url), reverse("leads:website_enquiry"))
+        send.assert_not_called()
+
+    def test_failed_resend_preserves_the_original_link(self):
+        self.client.post(reverse("leads:website_enquiry"), self.data)
+        confirmation_url = mail.outbox[0].body.split("https://example.com", 1)[1].split()[0]
+        with patch("apps.leads.email_verification.send_mail", side_effect=OSError("unavailable")) as send:
+            self.client.post(reverse("leads:website_enquiry_success"))
+            send.assert_called_once()
+
+        self.assertContains(Client().post(confirmation_url), "Email verified</h1>")
+
+    def test_existing_lead_blocks_a_new_name_with_the_same_phone_or_email(self):
+        url = reverse("leads:website_enquiry")
+        self.client.post(url, self.data)
+        for change, matched_field in (
+            ({"email": "different@example.com"}, "phone_number"),
+            ({"phone_number": "9876501234"}, "email"),
+        ):
+            cache.clear()
+            response = self.client.post(url, {**self.data, **change, "full_name": "Rohit"})
+            self.assertEqual(set(response.context["form"].errors), {matched_field})
+        self.assertEqual(Lead.objects.get().contact.full_name, "Traveller")
+        self.assertEqual(len(mail.outbox), 1)
+
+    @override_settings(MIDDLEWARE=[m for m in settings.MIDDLEWARE if not m.startswith("debug_toolbar.")],
+                     DEBUG=True, EMAIL_BACKEND="django.core.mail.backends.console.EmailBackend")
+    def test_local_resends_write_verification_messages_to_console(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        output = StringIO()
+        with redirect_stdout(output):
+            self.client.post(reverse("leads:website_enquiry"), self.data)
+            for _ in range(2):
+                self.client.post(reverse("leads:website_enquiry_success"))
+        self.assertEqual(output.getvalue().count("Subject: Verify your Jogi Vibes enquiry email"), 3)
+
+    @override_settings(DEBUG=True, MIDDLEWARE=[m for m in settings.MIDDLEWARE if not m.startswith("debug_toolbar.")])
+    def test_local_enquiries_can_be_submitted_back_to_back(self):
+        url = reverse("leads:website_enquiry")
+        receipt = reverse("leads:website_enquiry_success")
+        self.assertRedirects(self.client.post(url, self.data), receipt)
+        duplicate = self.client.post(url, self.data)
+        self.assertEqual(set(duplicate.context["form"].errors), {"phone_number", "email"})
+        second = {**self.data, "phone_number": "9876501234",
+                  "email": "second@example.com"}
+        self.assertRedirects(self.client.post(url, second), receipt)
+        self.assertEqual(Lead.objects.count(), 2)
+        self.assertEqual(len(mail.outbox), 2)
+
+    @override_settings(DEBUG=False)
+    def test_deployed_enquiry_limit_still_applies(self):
+        url = reverse("leads:website_enquiry")
+        self.client.post(url, self.data)
+        self.assertContains(self.client.post(url, self.data), "Please wait a minute")
+        self.assertEqual(Lead.objects.count(), 1)
 
     def test_consent_is_required(self):
         self.data.pop("consent")

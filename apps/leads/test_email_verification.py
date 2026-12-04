@@ -2,6 +2,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from django.core import mail
+from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -24,18 +25,19 @@ from apps.users.models import CustomUser
 )
 class EmailVerificationTests(TestCase):
     def setUp(self):
+        cache.clear()
         self.staff = CustomUser.objects.create_user("9876500000", is_staff=True, username="staff")
         self.client.force_login(self.staff)
         destination = Destination.objects.create(name="Himachal", slug="himachal", country="India")
         self.trip = Trip.objects.create(name="Trek", slug="trek", status=TripStatus.PUBLISHED, destination=destination, duration_days=3)
         start = timezone.localdate() + timedelta(days=30)
         self.schedule = TripSchedule.objects.create(trip=self.trip, joining_point="Delhi", start_date=start, end_date=start + timedelta(days=2), status=TripScheduleStatus.PUBLISHED)
-        self.data = {"full_name": "Asha", "phone_number": "9876543210", "email": "asha@example.com", "trip": str(self.trip.pk), "group_size": "1", "joining_point": "Delhi", "preferred_departure_month": start.strftime("%Y-%m"), "preferred_schedule": str(self.schedule.pk)}
+        self.data = {"full_name": "Asha", "phone_number": "9876543210", "email": "asha@example.com", "trip": str(self.trip.pk), "group_size": "1", "joining_point": "Delhi", "preferred_departure_month": start.strftime("%Y-%m"), "preferred_schedule": str(self.schedule.pk), "consent": "on"}
 
     def test_staff_enquiry_and_anonymous_confirmation(self):
-        response = self.client.post(reverse("leads:leads_enquiry"), self.data)
+        response = self.client.post(reverse("leads:website_enquiry"), self.data)
         lead = Lead.objects.get()
-        self.assertRedirects(response, reverse("leads:enquiry_email_waiting", kwargs={"pk": lead.pk}))
+        self.assertRedirects(response, reverse("leads:website_enquiry_success"))
         self.assertEqual(mail.outbox[0].to, ["asha@example.com"])
         path = mail.outbox[0].body.split("https://staging.example.com", 1)[1].split()[0]
         visitor = Client(enforce_csrf_checks=True)
@@ -51,12 +53,22 @@ class EmailVerificationTests(TestCase):
         lead.refresh_from_db()
         self.assertTrue(lead.email_verified)
         self.assertFalse(lead.phone_verified)
-        self.assertTrue(self.client.get(reverse("leads:enquiry_email_status", kwargs={"pk": lead.pk})).json()["verified"])
-        waiting = self.client.get(reverse("leads:enquiry_email_waiting", kwargs={"pk": lead.pk}))
+        self.assertTrue(self.client.get(reverse("leads:website_enquiry_success"), {"status": "1"}).json()["verified"])
+        waiting = self.client.get(reverse("leads:website_enquiry_success"))
         self.assertContains(waiting, "Email verified")
         self.assertNotContains(waiting, "Resend verification email")
         self.assertNotContains(waiting, "Ask the enquirer to open the link")
         self.assertEqual(visitor.post(path, {"csrfmiddlewaretoken": csrf}).status_code, 400)
+
+    def test_staff_can_submit_a_trip_without_departures(self):
+        self.schedule.delete()
+        data = {key: value for key, value in self.data.items()
+                if key not in ("joining_point", "preferred_departure_month", "preferred_schedule")}
+        response = self.client.post(reverse("leads:website_enquiry"), data)
+        lead = Lead.objects.get()
+        self.assertRedirects(response, reverse("leads:website_enquiry_success"))
+        self.assertIsNone(lead.preferred_schedule_id)
+        self.assertEqual(len(mail.outbox), 1)
 
     def test_email_change_and_resend_invalidate_old_links(self):
         contact = Contact.objects.create(full_name="Asha", phone_number="9876543210", email="asha@example.com")
@@ -70,38 +82,38 @@ class EmailVerificationTests(TestCase):
         contact.save()
         self.assertEqual(Client().post(new_path).status_code, 400)
 
-    def test_repeat_enquiry_reuses_matching_verified_email(self):
-        self.client.post(reverse("leads:leads_enquiry"), self.data)
+    def test_repeat_enquiry_keeps_existing_verified_lead(self):
+        self.client.post(reverse("leads:website_enquiry"), self.data)
         path = mail.outbox[-1].body.split("https://staging.example.com", 1)[1].split()[0]
         self.assertEqual(Client().post(path).status_code, 200)
-        response = self.client.post(reverse("leads:leads_enquiry"), self.data)
-        self.assertRedirects(response, reverse("leads:lead_list"))
+        cache.clear()
+        response = self.client.post(reverse("leads:website_enquiry"), self.data)
+        self.assertContains(response, "An enquiry already exists")
         self.assertEqual(len(mail.outbox), 1)
-        new_lead = Lead.objects.order_by("-pk").first()
-        self.assertTrue(new_lead.email_verified)
-        self.assertEqual(new_lead.verified_email, "asha@example.com")
-        self.assertFalse(new_lead.phone_verified)
+        self.assertEqual(Lead.objects.count(), 1)
+        self.assertTrue(Lead.objects.get().email_verified)
 
-    def test_different_email_needs_new_verification(self):
-        self.client.post(reverse("leads:leads_enquiry"), self.data)
-        path = mail.outbox[-1].body.split("https://staging.example.com", 1)[1].split()[0]
-        self.assertEqual(Client().post(path).status_code, 200)
+    def test_same_phone_with_different_email_keeps_original_contact(self):
+        self.client.post(reverse("leads:website_enquiry"), self.data)
         self.data["email"] = "new@example.com"
-        self.client.post(reverse("leads:leads_enquiry"), self.data)
-        self.assertEqual(len(mail.outbox), 2)
-        self.assertFalse(Lead.objects.order_by("-pk").first().email_verified)
+        cache.clear()
+        response = self.client.post(reverse("leads:website_enquiry"), self.data)
+        self.assertContains(response, "An enquiry already exists")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(Lead.objects.count(), 1)
+        self.assertEqual(Lead.objects.get().contact.email, "asha@example.com")
 
     @patch("apps.leads.email_verification.send_mail", side_effect=OSError("unavailable"))
     def test_delivery_failure_keeps_unverified_enquiry(self, send):
-        response = self.client.post(reverse("leads:leads_enquiry"), self.data)
+        response = self.client.post(reverse("leads:website_enquiry"), self.data)
         lead = Lead.objects.get()
-        self.assertRedirects(response, reverse("leads:enquiry_email_waiting", kwargs={"pk": lead.pk}))
+        self.assertRedirects(response, reverse("leads:website_enquiry_success"))
         self.assertFalse(lead.email_verified)
         self.assertEqual(lead.email_verification_token, "")
 
     def test_email_is_required(self):
         self.data["email"] = ""
-        response = self.client.post(reverse("leads:leads_enquiry"), self.data)
+        response = self.client.post(reverse("leads:website_enquiry"), self.data)
         self.assertIn("email", response.context["form"].errors)
         self.assertFalse(Lead.objects.exists())
 

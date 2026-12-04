@@ -1,3 +1,5 @@
+import uuid
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from apps.core.models import TimeStampedModel
@@ -39,7 +41,17 @@ class Contact(TimeStampedModel):
                 self.leads.update(email_verified=False, verified_email="", email_verification_token="")
 
 
+class EnquiryLink(models.Model):
+    token = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    trip = models.ForeignKey("trips.Trip", on_delete=models.PROTECT, related_name="enquiry_links")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="enquiry_links")
+    campaign_name = models.CharField(max_length=255, blank=True)
+    reference_name = models.CharField(max_length=255, blank=True)
+    created = models.DateTimeField(auto_now_add=True)
+
+
 class Lead(TrackedModel):
+    enquiry_link = models.ForeignKey("leads.EnquiryLink", on_delete=models.PROTECT, null=True, blank=True, related_name="leads")
     contact = models.ForeignKey("leads.Contact", on_delete=models.PROTECT, related_name="leads")
     trip = models.ForeignKey("trips.Trip", on_delete=models.PROTECT, related_name="leads")
     campaign = models.ForeignKey("leads.Campaign", on_delete=models.SET_NULL, null=True, blank=True,

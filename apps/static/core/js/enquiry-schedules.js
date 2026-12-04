@@ -83,3 +83,13 @@ document.addEventListener("DOMContentLoaded", () => {
     month.addEventListener("change", updateStarts);
     updateStarts();
 });
+
+document.addEventListener("DOMContentLoaded", () => {
+    const fields = document.querySelectorAll('.public-enquiry-form [aria-invalid="true"]:enabled');
+    for (const field of fields) {
+        if (field.getClientRects().length) {
+            field.focus();
+            break;
+        }
+    }
+});

@@ -1,4 +1,28 @@
-<form method="post" class="public-enquiry-form" data-flexible-dates>{% csrf_token %}{{ form.non_field_errors }}
-{% for field in form %}{% if field.is_hidden %}{{ field }}{% else %}
-<div class="lead-form-field"{% if field.name == 'preferred_departure_month' and not form.joining_point.value %} hidden{% endif %}{% if field.name == 'preferred_schedule' %} id="departure-date-field"{% if not form.preferred_departure_month.value %} hidden{% endif %}{% endif %}><label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>{{ field }}{% for error in field.errors %}<small class="lead-form-error">{{ error }}</small>{% endfor %}</div>{% endif %}{% endfor %}
-<button type="submit">Send enquiry →</button><p class="enquiry-privacy-note">We use these details to respond to your enquiry.</p></form>
+<form method="post" class="public-enquiry-form" data-flexible-dates>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}
+        {% if field.is_hidden %}
+            {{ field }}
+            {{ field.errors }}
+        {% else %}
+            <div class="lead-form-field"
+                 {% if field.name == 'preferred_departure_month' and not form.joining_point.value %}hidden{% endif %}
+                 {% if field.name == 'preferred_schedule' %}id="departure-date-field"{% if not form.preferred_departure_month.value %} hidden{% endif %}{% endif %}>
+                {% if field.field.widget.input_type == 'checkbox' %}
+                    <label class="enquiry-consent" for="{{ field.id_for_label }}">
+                        {{ field }}
+                        <span>{{ field.label }}{% if field.field.required %} *{% endif %}</span>
+                    </label>
+                {% else %}
+                    <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>
+                    {{ field }}
+                {% endif %}
+                {% if field.help_text %}<small id="{{ field.auto_id }}_helptext">{{ field.help_text }}</small>{% endif %}
+                {{ field.errors }}
+            </div>
+        {% endif %}
+    {% endfor %}
+    <button type="submit">Send enquiry</button>
+    <p class="enquiry-privacy-note">We use these details to respond to your enquiry.</p>
+</form>

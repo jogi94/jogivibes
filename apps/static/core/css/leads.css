@@ -7,8 +7,10 @@
 
 .lead-page-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
+    gap: 12px;
     margin-bottom: 24px;
 }
 
@@ -40,6 +42,9 @@
 
 .lead-filters input,
 .lead-filters select {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
     min-height: 40px;
     padding: 8px 12px;
     border: 1px solid #d1d5db;
@@ -51,8 +56,7 @@
 }
 
 .lead-filters input[type="search"] {
-    flex: 1;
-    min-width: 200px;
+    flex: 1 1 200px;
 }
 
 .lead-filters button {
@@ -167,6 +171,10 @@
     .lead-filters select,
     .lead-filters button {
         width: 100%;
+    }
+
+    .lead-filters input[type="search"] {
+        flex: none;
     }
 
     .lead-pagination {
