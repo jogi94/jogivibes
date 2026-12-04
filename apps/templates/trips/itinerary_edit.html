@@ -1,26 +1,155 @@
 {% extends "trips/editor_base.html" %}
 {% block editor %}
-<a href="{% url 'trips:manage' %}">Back to trips</a>
-<h1>{{ trip.name }}</h1>
-<h2>Pickup departures</h2>
-<ul>{% for item in schedules %}<li>{{ item.joining_point }} · {{ item.start_date }} · {{ item.get_status_display }}
-{% if perms.bookings.change_tripschedule %}<a href="{% url 'trips:departure_edit' trip.slug item.pk %}">Edit departure</a>{% endif %}</li>{% empty %}<li>No departures yet.</li>{% endfor %}</ul>
-{% if perms.bookings.add_tripschedule %}<a href="{% url 'trips:departure_add' trip.slug %}">Add departure</a>{% endif %}
-<h2>Itinerary</h2>{% if published %}<p>A published itinerary is available for this trip.</p>{% endif %}
-<form method="post" id="route-editor">{% csrf_token %}{{ forms.management_form }}{{ forms.non_form_errors }}
-<div id="route-days">{% for day in forms %}<fieldset><legend>Route day</legend>{{ day.as_p }}</fieldset>{% endfor %}</div>
-<template id="route-day-template"><fieldset><legend>Route day</legend>{{ forms.empty_form.as_p }}</fieldset></template>
-<button id="add-route-day" type="button">Add day</button>
-{% if schedules %}<p><label>Preview departure <select name="schedule">{% for item in schedules %}<option value="{{ item.pk }}" {% if item.pk == schedule.pk %}selected{% endif %}>{{ item.joining_point }} · {{ item.start_date }}</option>{% endfor %}</select></label>
-<button name="action" value="preview">Preview</button></p>{% endif %}
-<button name="action" value="save">Save draft</button> <button name="action" value="publish">Publish itinerary</button>
-</form>
-{% if schedule %}<h2>Preview · {{ schedule.joining_point }}</h2>{% for day in preview %}<h3>{{ day.date }} · {{ day.title }}</h3>{{ day.description|linebreaks }}{% empty %}<p>No route days fall within this departure.</p>{% endfor %}{% endif %}
+<div class="itinerary-page">
+    <header class="itinerary-page-header">
+        <div class="itinerary-title-group">
+            <nav class="itinerary-breadcrumbs" aria-label="Breadcrumb">
+                <a class="itinerary-back-link" href="{% if trip.is_event %}{% url 'trips:event_manage' %}{% else %}{% url 'trips:manage' %}{% endif %}">Back to {% if trip.is_event %}events{% else %}trips{% endif %}</a>
+                <span aria-hidden="true">/</span>
+                <span>{{ trip.name }}</span>
+                <span aria-hidden="true">/</span>
+                <span aria-current="page">Itinerary</span>
+            </nav>
+            <div class="itinerary-title-line">
+                <h1>{{ trip.name }}</h1>
+                <span class="itinerary-status{% if published %} is-published{% endif %}">
+                    {% if published %}Published{% else %}Draft{% endif %}
+                </span>
+            </div>
+        </div>
+        <div class="itinerary-header-actions">
+            <button class="itinerary-button itinerary-button-secondary" type="submit" name="action" value="save" form="route-editor">Save draft</button>
+            <button class="itinerary-button itinerary-button-primary" type="submit" name="action" value="publish" form="route-editor">Publish itinerary</button>
+        </div>
+    </header>
+
+    <ol class="itinerary-steps" aria-label="Trip setup progress">
+        <li class="is-complete"><span>1</span><b>Trip details</b></li>
+        <li class="{% if schedules %}is-complete{% endif %}"><span>2</span><b>Departures</b></li>
+        <li class="is-current" aria-current="step"><span>3</span><b>Itinerary</b></li>
+        <li><span>4</span><b>Review</b></li>
+    </ol>
+
+    <div class="itinerary-workspace">
+        <main class="itinerary-primary-column">
+            <section class="itinerary-panel itinerary-departures" aria-labelledby="departures-heading">
+                <div class="itinerary-section-heading">
+                    <div>
+                        <h2 id="departures-heading">Departures</h2>
+                        <p>Pickup departures for this trip.</p>
+                    </div>
+                    {% if perms.bookings.add_tripschedule %}
+                    <a class="itinerary-button itinerary-button-soft" href="{% url 'trips:departure_add' trip.slug %}"><span aria-hidden="true">＋</span> Add departure</a>
+                    {% endif %}
+                </div>
+                <div class="departure-cards">
+                    {% for item in schedules %}
+                    <article class="departure-card">
+                        <span class="departure-pin" aria-hidden="true">⌖</span>
+                        <div class="departure-main">
+                            <strong>{{ item.joining_point }}</strong>
+                            <span>{{ item.start_date|date:"M j, Y" }}</span>
+                        </div>
+                        <span class="departure-status"><i aria-hidden="true"></i>{{ item.get_status_display }}</span>
+                        {% if perms.bookings.change_tripschedule %}<a class="departure-edit" href="{% url 'trips:departure_edit' trip.slug item.pk %}" aria-label="Edit {{ item.joining_point }} departure">Edit</a>{% endif %}
+                    </article>
+                    {% empty %}
+                    <p class="itinerary-empty-state">No departures have been added yet.</p>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <form method="post" id="route-editor" class="route-editor-form">
+                {% csrf_token %}
+                {{ forms.management_form }}
+                {{ forms.non_form_errors }}
+                <section class="itinerary-panel route-days-panel" aria-labelledby="route-days-heading">
+                    <div class="itinerary-section-heading route-days-heading">
+                        <div>
+                            <h2 id="route-days-heading">Itinerary</h2>
+                            <p>Build the day-by-day plan travellers will receive.</p>
+                        </div>
+                        <button class="itinerary-button itinerary-button-soft" id="add-route-day" type="button"><span aria-hidden="true">＋</span> Add day</button>
+                    </div>
+
+                    <div class="route-days" id="route-days">
+                        {% for day in forms %}
+                        <fieldset class="route-day-card">
+                            <legend class="route-day-label">Day {{ forloop.counter }}</legend>
+                            {{ day.as_p }}
+                        </fieldset>
+                        {% endfor %}
+                    </div>
+                    <template id="route-day-template">
+                        <fieldset class="route-day-card">
+                            <legend class="route-day-label">Route day</legend>
+                            {{ forms.empty_form.as_p }}
+                        </fieldset>
+                    </template>
+                    {% if schedule %}
+                    <section class="itinerary-preview-result" aria-live="polite" aria-labelledby="preview-result-heading">
+                        <h3 id="preview-result-heading">Preview · {{ schedule.joining_point }} · {{ schedule.start_date|date:"M j, Y" }}</h3>
+                        {% for day in preview %}<article><h4>{{ day.date|date:"M j, Y" }} · {{ day.title }}</h4>{{ day.description|linebreaks }}</article>{% empty %}<p>No route days fall within this departure.</p>{% endfor %}
+                    </section>
+                    {% endif %}
+                    <div class="itinerary-bottom-actions">
+                        <button class="itinerary-button itinerary-button-secondary" type="submit" name="action" value="save">Save draft</button>
+                        <button class="itinerary-button itinerary-button-primary" type="submit" name="action" value="publish">Publish itinerary</button>
+                    </div>
+                </section>
+            </form>
+        </main>
+
+        <aside class="itinerary-tools-column" aria-label="Trip tools">
+            <h2 class="itinerary-tools-title"><span aria-hidden="true">✣</span> Trip tools</h2>
+
+            <section class="itinerary-panel tool-panel" aria-labelledby="pdf-heading">
+                <div class="tool-panel-heading"><span class="tool-icon" aria-hidden="true">▤</span><div><h3 id="pdf-heading">Itinerary PDF</h3><p>Upload a verified PDF or build the itinerary manually.</p></div></div>
+                {% if itinerary.itinerary_pdf %}<p class="pdf-current" role="status">A PDF is currently uploaded.</p>{% else %}<p class="pdf-current">No PDF uploaded. Travellers can download the published dynamic itinerary when one is available.</p>{% endif %}
+                <form method="post" enctype="multipart/form-data" class="pdf-upload-form">
+                    {% csrf_token %}<input type="hidden" name="action" value="save_pdf">
+                    {{ pdf_form.as_p }}
+                    <button class="itinerary-button itinerary-button-secondary" type="submit">Save PDF</button>
+                </form>
+            </section>
+
+            <section class="itinerary-panel tool-panel" aria-labelledby="preview-heading">
+                <div class="tool-panel-heading"><span class="tool-icon" aria-hidden="true">◉</span><div><h3 id="preview-heading">Preview departure</h3><p>Select a departure to preview the generated itinerary.</p></div></div>
+                {% if schedules %}
+                <label class="preview-select-label" for="preview-schedule">Departure</label>
+                <select id="preview-schedule" name="schedule" form="route-editor">
+                    {% for item in schedules %}<option value="{{ item.pk }}" {% if item.pk == schedule.pk %}selected{% endif %}>{{ item.joining_point }} · {{ item.start_date|date:"M j, Y" }}</option>{% endfor %}
+                </select>
+                <button class="itinerary-button itinerary-button-secondary preview-submit" type="submit" name="action" value="preview" form="route-editor">Preview</button>
+                {% else %}<p class="tool-empty-state">Add a departure to preview the itinerary.</p>{% endif %}
+            </section>
+
+            <section class="itinerary-panel tool-panel trip-summary-panel" aria-labelledby="trip-summary-heading">
+                <h3 id="trip-summary-heading"><span class="tool-icon" aria-hidden="true">▣</span> Trip summary</h3>
+                <div class="trip-summary-name">{{ trip.name }}</div>
+                <div class="trip-summary-stats"><span>◷ &nbsp;{{ trip.duration_days }} days</span><span>⌖ &nbsp;{{ schedules|length }} departures</span></div>
+            </section>
+
+            <section class="itinerary-panel tool-panel checklist-panel" aria-labelledby="checklist-heading">
+                <h3 id="checklist-heading"><span class="tool-icon" aria-hidden="true">☑</span> Publishing checklist</h3>
+                <ul>
+                    <li class="is-done"><span aria-hidden="true">✓</span> Trip details added</li>
+                    <li class="{% if schedules %}is-done{% endif %}"><span aria-hidden="true">{% if schedules %}✓{% else %}○{% endif %}</span> Departures ({{ schedules|length }}) added</li>
+                    <li class="{% if itinerary.draft_days %}is-done{% endif %}"><span aria-hidden="true">{% if itinerary.draft_days %}✓{% else %}○{% endif %}</span> Itinerary ({{ itinerary.draft_days|length }} days) added</li>
+                    <li class="{% if itinerary.itinerary_pdf %}is-done{% endif %}"><span aria-hidden="true">{% if itinerary.itinerary_pdf %}✓{% else %}○{% endif %}</span> Itinerary PDF (optional)</li>
+                </ul>
+            </section>
+        </aside>
+    </div>
+</div>
 <script>
 document.getElementById("add-route-day").onclick = function () {
     const count = document.getElementById("id_form-TOTAL_FORMS");
     const html = document.getElementById("route-day-template").innerHTML.replaceAll("__prefix__", count.value);
-    document.getElementById("route-days").insertAdjacentHTML("beforeend", html);
+    const newDay = document.createElement("template");
+    newDay.innerHTML = html.trim();
+    newDay.content.querySelector("legend").textContent = "Day " + (Number(count.value) + 1);
+    document.getElementById("route-days").append(newDay.content);
     count.value = Number(count.value) + 1;
 };
 </script>

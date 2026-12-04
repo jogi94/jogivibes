@@ -1,20 +1,107 @@
 {% extends "trips/editor_base.html" %}
-
+{% load static %}
+{% block styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'core/css/trip-form.css' %}">{% endblock %}
 {% block editor %}
-<h1>
-    {% if object %}
-        Edit trip
-    {% else %}
-        Create trip
-    {% endif %}
-</h1>
+<div class="trip-form-page">
+    <nav class="trip-form-breadcrumbs" aria-label="Breadcrumb">
+        <a href="{% if is_event_form %}{% url 'trips:event_manage' %}{% else %}{% url 'trips:manage' %}{% endif %}">Back to {% if is_event_form %}events{% else %}trips{% endif %}</a>
+        {% if object %}<span aria-hidden="true">/</span><span>{{ object.name }}</span>{% endif %}
+    </nav>
 
-<form method="post" enctype="multipart/form-data">
-    {% csrf_token %}
-    {{ form.as_p }}
+    <header class="trip-form-header">
+        <div>
+            <p class="trip-form-eyebrow">{% if is_event_form %}Events{% else %}Trips{% endif %} · Jogi Vibes</p>
+            <h1>{% if object %}Edit{% else %}Create{% endif %} {% if is_event_form %}event{% else %}trip{% endif %}</h1>
+            <p>{% if is_event_form %}Update event details and publishing settings.{% else %}Update trip details, route information, and publishing settings.{% endif %}</p>
+        </div>
+        <button class="trip-form-button trip-form-button-primary" type="submit" form="trip-form">Save {% if is_event_form %}event{% else %}trip{% endif %}</button>
+    </header>
 
-    <button type="submit">Save trip</button>
-</form>
+    <form method="post" enctype="multipart/form-data" id="trip-form" class="trip-form">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
 
-<a href="{% url 'trips:manage' %}">Cancel</a>
+        <section class="trip-form-section trip-form-visibility" aria-labelledby="trip-visibility-heading">
+            <div class="trip-form-section-intro">
+                <span class="trip-form-section-icon" aria-hidden="true">◉</span>
+                <div><h2 id="trip-visibility-heading">Visibility</h2><p>Control how this {% if is_event_form %}event{% else %}trip{% endif %} appears and its current status.</p></div>
+            </div>
+            <div class="trip-form-section-fields">
+                <div class="trip-form-field">
+                    <label for="{{ form.status.id_for_label }}">Status <span aria-hidden="true">*</span></label>
+                    {{ form.status }}{{ form.status.errors }}
+                    {% if form.status.help_text %}<small>{{ form.status.help_text }}</small>{% else %}<small>Set the current status of this {% if is_event_form %}event{% else %}trip{% endif %}.</small>{% endif %}
+                </div>
+            </div>
+        </section>
+
+        <section class="trip-form-section" aria-labelledby="trip-basics-heading">
+            <div class="trip-form-section-intro">
+                <span class="trip-form-section-icon" aria-hidden="true">⌖</span>
+                <div><h2 id="trip-basics-heading">{% if is_event_form %}Event{% else %}Trip{% endif %} basics</h2><p>Core information and categorization.</p></div>
+            </div>
+            <div class="trip-form-section-fields trip-form-fields-grid">
+                <div class="trip-form-field">
+                    <label for="{{ form.name.id_for_label }}">Name <span aria-hidden="true">*</span></label>
+                    {{ form.name }}{{ form.name.errors }}{% if form.name.help_text %}<small>{{ form.name.help_text }}</small>{% endif %}
+                </div>
+                <div class="trip-form-field">
+                    <label for="{{ form.slug.id_for_label }}">Slug <span aria-hidden="true">*</span></label>
+                    {{ form.slug }}{{ form.slug.errors }}{% if form.slug.help_text %}<small>{{ form.slug.help_text }}</small>{% endif %}
+                </div>
+                <div class="trip-form-field trip-form-field-wide">
+                    <label for="{{ form.category.id_for_label }}">Category</label>
+                    {{ form.category }}{{ form.category.errors }}{% if form.category.help_text %}<small>{{ form.category.help_text }}</small>{% endif %}
+                </div>
+            </div>
+        </section>
+
+        <section class="trip-form-section" aria-labelledby="trip-overview-heading">
+            <div class="trip-form-section-intro">
+                <span class="trip-form-section-icon" aria-hidden="true">▤</span>
+                <div><h2 id="trip-overview-heading">Overview</h2><p>A clear description for your team and customers.</p></div>
+            </div>
+            <div class="trip-form-section-fields">
+                <div class="trip-form-field">
+                    <label for="{{ form.description.id_for_label }}">Description</label>
+                    {{ form.description }}{{ form.description.errors }}{% if form.description.help_text %}<small>{{ form.description.help_text }}</small>{% endif %}
+                </div>
+            </div>
+        </section>
+
+        <section class="trip-form-section" aria-labelledby="trip-route-heading">
+            <div class="trip-form-section-intro">
+                <span class="trip-form-section-icon" aria-hidden="true">⌁</span>
+                <div><h2 id="trip-route-heading">Route details</h2><p>Key destination, season, and route information.</p></div>
+            </div>
+            <div class="trip-form-section-fields trip-form-fields-grid">
+                <div class="trip-form-field">
+                    <label for="{{ form.destination.id_for_label }}">Destination <span aria-hidden="true">*</span></label>
+                    {{ form.destination }}{{ form.destination.errors }}{% if form.destination.help_text %}<small>{{ form.destination.help_text }}</small>{% endif %}
+                </div>
+                <div class="trip-form-field">
+                    <label for="{{ form.difficulty.id_for_label }}">Difficulty</label>
+                    {{ form.difficulty }}{{ form.difficulty.errors }}{% if form.difficulty.help_text %}<small>{{ form.difficulty.help_text }}</small>{% endif %}
+                </div>
+                <div class="trip-form-field trip-form-field-wide trip-form-seasons">
+                    <label for="{{ form.seasons.id_for_label }}">Seasons</label>
+                    {{ form.seasons }}{{ form.seasons.errors }}{% if form.seasons.help_text %}<small>{{ form.seasons.help_text }}</small>{% else %}<small>Best seasons for this {% if is_event_form %}event{% else %}trip{% endif %}.</small>{% endif %}
+                </div>
+                <div class="trip-form-field">
+                    <label for="{{ form.duration_days.id_for_label }}">Duration days <span aria-hidden="true">*</span></label>
+                    {{ form.duration_days }}{{ form.duration_days.errors }}{% if form.duration_days.help_text %}<small>{{ form.duration_days.help_text }}</small>{% endif %}
+                </div>
+                <div class="trip-form-field">
+                    <label for="{{ form.max_altitude_m.id_for_label }}">Max altitude m</label>
+                    {{ form.max_altitude_m }}{{ form.max_altitude_m.errors }}{% if form.max_altitude_m.help_text %}<small>{{ form.max_altitude_m.help_text }}</small>{% endif %}
+                </div>
+            </div>
+        </section>
+
+        <footer class="trip-form-actions">
+            <a class="trip-form-cancel" href="{% if is_event_form %}{% url 'trips:event_manage' %}{% else %}{% url 'trips:manage' %}{% endif %}">Cancel</a>
+            <button class="trip-form-button trip-form-button-primary" type="submit">Save {% if is_event_form %}event{% else %}trip{% endif %}</button>
+        </footer>
+    </form>
+</div>
 {% endblock %}

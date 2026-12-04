@@ -4,6 +4,7 @@ from xml.sax.saxutils import escape
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.core.validators import FileExtensionValidator
 from django.forms import BaseFormSet, formset_factory
 from django.http import FileResponse
 from reportlab.lib.styles import getSampleStyleSheet
@@ -40,6 +41,32 @@ class RouteDays(BaseFormSet):
 
 DayForms = formset_factory(RouteDayForm, formset=RouteDays, extra=1, can_delete=True,
                            max_num=150, validate_max=True)
+
+
+class ItineraryPdfForm(forms.Form):
+    itinerary_pdf = forms.FileField(
+        required=False,
+        label="Itinerary PDF",
+        validators=[FileExtensionValidator(["pdf"])],
+        widget=forms.ClearableFileInput(attrs={"accept": "application/pdf"}),
+    )
+    remove_pdf = forms.BooleanField(required=False, label="Remove the uploaded PDF")
+
+    def clean(self):
+        cleaned_data = super().clean()
+        upload = cleaned_data.get("itinerary_pdf")
+        if upload and cleaned_data.get("remove_pdf"):
+            raise ValidationError("Choose a PDF to upload or remove the current PDF, not both.")
+        if upload:
+            if upload.size > 25 * 1024 * 1024:
+                self.add_error("itinerary_pdf", "The PDF must be 25 MB or smaller.")
+            else:
+                position = upload.tell()
+                signature = upload.read(5)
+                upload.seek(position)
+                if signature != b"%PDF-":
+                    self.add_error("itinerary_pdf", "Choose a valid PDF file.")
+        return cleaned_data
 
 
 class DepartureForm(forms.ModelForm):

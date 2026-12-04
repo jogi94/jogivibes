@@ -3,8 +3,9 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import F
-from django.http import Http404
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
 
@@ -12,7 +13,13 @@ from apps.bookings.models import TripSchedule
 from apps.leads.email_verification import email_fingerprint
 from apps.leads.models import Lead
 from apps.leads.selectors import enquiry_schedules_for_trip
-from apps.trips.itineraries import DayForms, DepartureForm, itinerary_days, render_pdf
+from apps.trips.itineraries import (
+    DayForms,
+    DepartureForm,
+    ItineraryPdfForm,
+    itinerary_days,
+    render_pdf,
+)
 from apps.trips.models import Itinerary, Trip
 
 
@@ -25,7 +32,17 @@ def require_staff(user):
 @permission_required("trips.view_trip", raise_exception=True)
 def manage_trips(request):
     require_staff(request.user)
-    return render(request, "trips/manage.html", {"trips": Trip.objects.all()})
+    return render(request, "trips/manage.html", {"trips": Trip.objects.filter(is_event=False)})
+
+
+@login_required
+@permission_required("trips.view_trip", raise_exception=True)
+def manage_events(request):
+    require_staff(request.user)
+    return render(request, "trips/manage.html", {
+        "trips": Trip.objects.filter(is_event=True),
+        "is_event_page": True,
+    })
 
 
 @login_required
@@ -36,10 +53,46 @@ def edit_itinerary(request, slug):
     trips = Trip.objects.select_for_update() if request.method == "POST" else Trip.objects.all()
     trip = get_object_or_404(trips, slug=slug)
     route = Itinerary.objects.filter(trip=trip).first() or Itinerary(trip=trip)
-    forms = DayForms(request.POST if request.method == "POST" else None, initial=route.draft_days)
+    saving_pdf = request.method == "POST" and request.POST.get("action") == "save_pdf"
+    forms = DayForms(
+        request.POST if request.method == "POST" and not saving_pdf else None,
+        initial=route.draft_days,
+    )
+    pdf_form = ItineraryPdfForm(
+        request.POST if saving_pdf else None,
+        request.FILES if saving_pdf else None,
+    )
     preview = None
     schedule = None
-    if request.method == "POST" and forms.is_valid():
+    if saving_pdf and pdf_form.is_valid():
+        previous_pdf = route.itinerary_pdf.name if route.itinerary_pdf else ""
+        upload = pdf_form.cleaned_data.get("itinerary_pdf")
+        if upload:
+            route.itinerary_pdf = upload
+        elif pdf_form.cleaned_data.get("remove_pdf"):
+            route.itinerary_pdf = ""
+
+        if route.itinerary_pdf or route.pk:
+            if not route.pk:
+                route.created_by = request.user
+            route.modified_by = request.user
+            route.save()
+            new_pdf = route.itinerary_pdf.name if route.itinerary_pdf else ""
+            if previous_pdf and previous_pdf != new_pdf:
+                storage = route._meta.get_field("itinerary_pdf").storage
+                transaction.on_commit(
+                    lambda storage=storage, name=previous_pdf: storage.delete(name)
+                )
+            messages.success(
+                request,
+                "Itinerary PDF uploaded. It will be used for verified downloads until removed."
+                if upload else "Uploaded itinerary PDF removed.",
+            )
+        else:
+            messages.info(request, "There is no uploaded itinerary PDF to remove.")
+        return redirect("trips:itinerary_edit", slug=slug)
+
+    if request.method == "POST" and not saving_pdf and forms.is_valid():
         days = forms.days()
         action = request.POST.get("action")
         if action == "preview":
@@ -63,6 +116,7 @@ def edit_itinerary(request, slug):
     return render(request, "trips/itinerary_edit.html", {
         "trip": trip, "forms": forms, "schedules": trip.schedules.all(),
         "preview": preview, "schedule": schedule, "published": bool(route.published_days),
+        "itinerary": route, "pdf_form": pdf_form,
     })
 
 
@@ -95,10 +149,28 @@ def verified_itinerary_lead(request, trip_id=None):
     if trip_id is not None:
         leads = leads.filter(trip_id=trip_id)
     for lead in leads:
+        itinerary = getattr(lead.trip, "itinerary", None)
         if (email_fingerprint(lead.verified_email) == grants[lead.pk]
-                and getattr(lead.trip, "itinerary", None) and lead.trip.itinerary.published_days):
+                and itinerary and (itinerary.itinerary_pdf or itinerary.published_days)):
             return lead
     return None
+
+
+def itinerary_download_links(lead):
+    """Return the gated download page and a direct URL when the selection is known."""
+    download_url = reverse("trips:itinerary_download", kwargs={"slug": lead.trip.slug})
+    itinerary = getattr(lead.trip, "itinerary", None)
+    if itinerary and itinerary.itinerary_pdf:
+        return download_url, download_url
+
+    schedule = enquiry_schedules_for_trip(lead.trip_id).filter(
+        pk=lead.preferred_schedule_id
+    ).first() if lead.preferred_schedule_id else None
+    if itinerary and itinerary.published_days and schedule:
+        if itinerary_days(itinerary.published_days, schedule):
+            direct_url = f"{download_url}?schedule={schedule.pk}"
+            return direct_url, direct_url
+    return download_url, ""
 
 
 @require_safe
@@ -108,8 +180,25 @@ def download_itinerary(request, slug):
     lead = verified_itinerary_lead(request, trip.pk)
     if not lead:
         raise PermissionDenied("Verify your trip enquiry email to download the itinerary.")
+    itinerary = lead.trip.itinerary
+    if itinerary.itinerary_pdf:
+        try:
+            uploaded_pdf = itinerary.itinerary_pdf.open("rb")
+        except (FileNotFoundError, OSError):
+            raise Http404("The uploaded itinerary PDF is unavailable.")
+        return FileResponse(
+            uploaded_pdf,
+            as_attachment=True,
+            filename=f"{trip.slug}-itinerary.pdf",
+            content_type="application/pdf",
+        )
+
     schedules = enquiry_schedules_for_trip(trip.pk)
     selected = request.GET.get("schedule")
+    if selected is None and lead.preferred_schedule_id and schedules.filter(
+        pk=lead.preferred_schedule_id
+    ).exists():
+        selected = str(lead.preferred_schedule_id)
     if selected is None:
         return render(request, "trips/download.html", {"trip": trip, "schedules": schedules, "lead": lead})
     if not selected.isascii() or not selected.isdigit() or len(selected) > 18:

@@ -204,8 +204,14 @@ class WebsiteEnquiryReceivedView(View):
 
         from apps.trips.itinerary_views import verified_itinerary_lead
         itinerary_lead = verified_itinerary_lead(request, trip_id=verified_trip_id) if verified else None
+        itinerary_download_url = ""
+        if itinerary_lead:
+            from apps.trips.itinerary_views import itinerary_download_links
+            fallback_url, direct_url = itinerary_download_links(itinerary_lead)
+            itinerary_download_url = direct_url or fallback_url
         return render(request, "leads/website_enquiry_received.html", {
             "itinerary_trip": itinerary_lead.trip if itinerary_lead else None,
+            "itinerary_download_url": itinerary_download_url,
             "verified": verified,
             "check_status": check_status,
             "needs_review": needs_review,

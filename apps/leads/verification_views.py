@@ -81,15 +81,28 @@ class EnquiryEmailConfirmView(View):
     def post(self, request, token):
         verified = verify_email_token(token)
         if verified:
-            itinerary_trip = None
+            itinerary_lead = None
             if verified.source == "WEBSITE":
                 request.session["itinerary_verified_lead"] = verified.pk
                 request.session["itinerary_verified_email"] = email_fingerprint(verified.contact.email)
-                trip = verified.trip
-                if trip.status == "published" and getattr(trip, "itinerary", None) and trip.itinerary.published_days:
-                    itinerary_trip = trip
+                if verified.trip.status == "published":
+                    from apps.trips.itinerary_views import (
+                        itinerary_download_links,
+                        verified_itinerary_lead,
+                    )
+                    itinerary_lead = verified_itinerary_lead(request, verified.trip_id)
+            itinerary_trip = itinerary_lead.trip if itinerary_lead else None
+            download_url = ""
+            auto_download_url = ""
+            if itinerary_lead:
+                download_url, auto_download_url = itinerary_download_links(itinerary_lead)
             response = render(request, "leads/website_enquiry_received.html",
-                              {"verified": True, "itinerary_trip": itinerary_trip})
+                              {
+                                  "verified": True,
+                                  "itinerary_trip": itinerary_trip,
+                                  "itinerary_download_url": download_url,
+                                  "auto_download_url": auto_download_url,
+                              })
         else:
             response = render(request, "leads/enquiry_confirm_email.html", {"result": True}, status=400)
         response["Referrer-Policy"] = "no-referrer"

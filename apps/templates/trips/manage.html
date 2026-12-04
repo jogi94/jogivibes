@@ -1,9 +1,83 @@
 {% extends "trips/editor_base.html" %}
+{% load static %}
+{% block styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'core/css/trip-manage.css' %}">{% endblock %}
 {% block editor %}
-<h1>Trips</h1>
-{% if perms.trips.add_trip %}<a href="{% url 'trips:trip_create' %}">Create trip</a>{% endif %}
-<ul>{% for trip in trips %}<li><strong>{{ trip.name }}</strong> · {{ trip.get_status_display }}
-{% if perms.trips.change_trip %}<a href="{% url 'trips:trip_update' trip.slug %}">Edit trip</a>
-<a href="{% url 'trips:itinerary_edit' trip.slug %}">Itinerary &amp; departures</a>{% endif %}</li>
-{% empty %}<li>No trips yet.</li>{% endfor %}</ul>
+<section class="trip-manage" aria-labelledby="trip-manage-title">
+    <header class="trip-manage__header">
+        <div>
+            <p class="trip-manage__eyebrow">Jogi Vibes CRM</p>
+            <h1 id="trip-manage-title">{% if is_event_page %}Events{% else %}Trips{% endif %}</h1>
+            <p class="trip-manage__description">{% if is_event_page %}Manage public events separately from trips.{% else %}Manage your trips, itineraries and departures.{% endif %}</p>
+        </div>
+        {% if perms.trips.add_trip %}
+            {% if is_event_page %}
+                <a class="trip-manage__create" href="{% url 'trips:event_create' %}"><span aria-hidden="true">＋</span> Create event</a>
+            {% else %}
+                <a class="trip-manage__create" href="{% url 'trips:trip_create' %}"><span aria-hidden="true">＋</span> Create trip</a>
+            {% endif %}
+        {% endif %}
+    </header>
+
+    <div class="trip-manage__filters" role="search">
+        <label class="trip-manage__search-label">
+            <span class="trip-manage__search-icon" aria-hidden="true">⌕</span>
+            <input type="search" id="trip-search" aria-label="Search trips" placeholder="Search trips" autocomplete="off">
+        </label>
+        <label class="visually-hidden" for="trip-status-filter">Filter by status</label>
+        <select id="trip-status-filter" aria-label="Filter by status">
+            <option value="">All statuses</option>
+            {% for trip in trips %}{% ifchanged trip.get_status_display %}<option value="{{ trip.get_status_display|lower }}">{{ trip.get_status_display }}</option>{% endifchanged %}{% endfor %}
+        </select>
+    </div>
+
+    <div class="trip-manage__list">
+        <div class="trip-manage__columns" aria-hidden="true"><span>Trip</span><span>Status</span><span>Actions</span></div>
+        {% for trip in trips %}
+            <article class="trip-manage__row" data-trip-name="{{ trip.name|lower }}" data-trip-status="{{ trip.get_status_display|lower }}">
+                <div class="trip-manage__trip">
+                    <h2>{{ trip.name }}</h2>
+                </div>
+                <div class="trip-manage__status-cell">
+                    <span class="trip-manage__status {% if trip.status == 'published' %}trip-manage__status--published{% endif %}">{{ trip.get_status_display }}</span>
+                </div>
+                <nav class="trip-manage__actions" aria-label="Actions for {{ trip.name }}">
+                    {% if perms.trips.change_trip %}
+                        {% if is_event_page %}
+                            <a class="trip-manage__button trip-manage__button--edit" href="{% url 'trips:event_update' trip.slug %}">Edit event</a>
+                        {% else %}
+                            <a class="trip-manage__button trip-manage__button--edit" href="{% url 'trips:trip_update' trip.slug %}">Edit trip</a>
+                        {% endif %}
+                        <a class="trip-manage__itinerary" href="{% url 'trips:itinerary_edit' trip.slug %}">Itinerary &amp; departures</a>
+                    {% endif %}
+                </nav>
+            </article>
+        {% empty %}
+            <div class="trip-manage__empty">
+                <span class="trip-manage__empty-icon" aria-hidden="true">⌁</span>
+                <h2>{% if is_event_page %}No events yet{% else %}No trips yet{% endif %}</h2>
+                <p>{% if is_event_page %}Create an event here to keep it separate from your trips.{% else %}Create your first trip to start building its itinerary and departures.{% endif %}</p>
+                {% if perms.trips.add_trip %}
+                    {% if is_event_page %}<a href="{% url 'trips:event_create' %}">Create an event</a>{% else %}<a href="{% url 'trips:trip_create' %}">Create a trip</a>{% endif %}
+                {% endif %}
+            </div>
+        {% endfor %}
+    </div>
+</section>
+<script>
+    (() => {
+        const search = document.getElementById("trip-search");
+        const status = document.getElementById("trip-status-filter");
+        const rows = document.querySelectorAll(".trip-manage__row[data-trip-name]");
+        const filterTrips = () => {
+            const query = search.value.trim().toLocaleLowerCase();
+            rows.forEach((row) => {
+                const matchesName = row.dataset.tripName.includes(query);
+                const matchesStatus = !status.value || row.dataset.tripStatus === status.value;
+                row.hidden = !(matchesName && matchesStatus);
+            });
+        };
+        search.addEventListener("input", filterTrips);
+        status.addEventListener("change", filterTrips);
+    })();
+</script>
 {% endblock %}

@@ -1,3 +1,8 @@
 {% extends "trips/editor_base.html" %}
-{% block editor %}<h1>Departure · {{ trip.name }}</h1>
-<form method="post">{% csrf_token %}{{ form.as_p }}<button>Save departure</button></form>{% endblock %}
+{% block editor %}
+<nav class="itinerary-breadcrumbs" aria-label="Breadcrumb">
+    <a class="itinerary-back-link" href="{% if trip.is_event %}{% url 'trips:event_manage' %}{% else %}{% url 'trips:manage' %}{% endif %}">Back to {% if trip.is_event %}events{% else %}trips{% endif %}</a>
+</nav>
+<h1>Departure · {{ trip.name }}</h1>
+<form method="post">{% csrf_token %}{{ form.as_p }}<button>Save departure</button></form>
+{% endblock %}

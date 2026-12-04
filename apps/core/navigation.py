@@ -58,6 +58,12 @@ MENUS = {
             "validators": ("superuser",)
         },
         {
+            "label": "Events",
+            "url_name": "trips:event_manage",
+            "icon": "ti ti-calendar-star",
+            "validators": ("superuser",)
+        },
+        {
             "label": "Preferences",
             "url_name": "dashboard_preferences",
             "icon": "ti ti-adjustments",

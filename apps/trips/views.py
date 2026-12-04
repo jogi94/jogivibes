@@ -17,7 +17,7 @@ from apps.trips.models import Trip
 from apps.trips.enums import TripStatus
 from apps.trips.models.trip_image import TripImage
 from apps.core.mixins import PermissionRequiredMixin
-from apps.trips.itinerary_views import verified_itinerary_lead
+from apps.trips.itinerary_views import itinerary_download_links, verified_itinerary_lead
 
 
 class TripListView(ListView):
@@ -103,8 +103,16 @@ class TripDetailView(SingleObjectMixin, WebsiteEnquiryView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        if getattr(self.object, "itinerary", None) and self.object.itinerary.published_days:
-            context["can_download"] = bool(verified_itinerary_lead(self.request, self.object.pk))
+        itinerary = getattr(self.object, "itinerary", None)
+        context["has_downloadable_itinerary"] = bool(
+            itinerary and (itinerary.itinerary_pdf or itinerary.published_days)
+        )
+        if context["has_downloadable_itinerary"]:
+            lead = verified_itinerary_lead(self.request, self.object.pk)
+            context["can_download"] = bool(lead)
+            if lead:
+                fallback_url, direct_url = itinerary_download_links(lead)
+                context["itinerary_download_url"] = direct_url or fallback_url
         if "annapurna base camp" in self.object.name.casefold():
             from apps.trips.annapurna_offer import ANNAPURNA_PRICES, annapurna_quote
             context["annapurna_prices"] = [annapurna_quote(city) for city in ANNAPURNA_PRICES]
@@ -144,19 +152,49 @@ class TripEditorMixin(PermissionRequiredMixin):
 class TripCreateView(TripEditorMixin, CreateView):
     required_permission = "trips.add_trip"
     model = Trip
-    fields = "__all__"
+    fields = (
+        "name", "slug", "category", "status", "description", "destination",
+        "difficulty", "seasons", "duration_days", "max_altitude_m",
+    )
     template_name = "trips/trip_form.html"
     success_url = reverse_lazy("trips:list")
+    event_type = False
+
+    def form_valid(self, form):
+        form.instance.is_event = self.event_type
+        return super().form_valid(form)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["is_event_form"] = self.event_type
+        return context
 
 
 class TripUpdateView(TripEditorMixin, UpdateView):
     required_permission = "trips.change_trip"
     model = Trip
-    fields = "__all__"
+    fields = TripCreateView.fields
     template_name = "trips/trip_form.html"
     slug_field = "slug"
     slug_url_kwarg = "slug"
     success_url = reverse_lazy("trips:list")
+    event_type = False
+
+    def get_queryset(self):
+        return super().get_queryset().filter(is_event=self.event_type)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["is_event_form"] = self.event_type
+        return context
+
+
+class EventCreateView(TripCreateView):
+    event_type = True
+
+
+class EventUpdateView(TripUpdateView):
+    event_type = True
 
 
 class TripDeleteView(DeleteView):

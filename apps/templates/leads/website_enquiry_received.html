@@ -52,7 +52,7 @@
                 {% endif %}
             {% endif %}
             <div class="confirmation-card__actions{% if check_status %} confirmation-card__actions--resend{% endif %}">
-                {% if itinerary_trip %}<a class="confirmation-card__button" href="{% url 'trips:itinerary_download' itinerary_trip.slug %}">Download itinerary</a>{% endif %}
+                {% if itinerary_trip %}<a class="confirmation-card__button" href="{{ itinerary_download_url }}">Download itinerary</a>{% endif %}
                 {% if not request.user.is_staff %}
                     <a class="confirmation-card__button" href="{% url 'leads:website_enquiry' %}">New enquiry</a>
                 {% endif %}
@@ -64,6 +64,7 @@
                 {% endif %}
             </div>
         </section>
+        {% if auto_download_url %}<iframe src="{{ auto_download_url }}" title="Your itinerary PDF download" aria-hidden="true" tabindex="-1" style="position:absolute;width:1px;height:1px;left:-10000px;border:0"></iframe>{% endif %}
     </main>
 </body>
 </html>
