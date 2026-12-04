@@ -2,6 +2,7 @@ from datetime import date
 import hashlib
 import logging
 from django.conf import settings
+from django.contrib import messages
 from django.core.cache import cache
 from django.db import transaction
 from django.db.models import F, Q
@@ -368,6 +369,24 @@ class LeadDetailView(LoginRequiredMixin, DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["can_manage_lead"] = is_crm_admin(self.request.user)
+        context["phone_is_verified"] = bool(
+            self.object.phone_verified
+            and self.object.verified_phone_number == self.object.contact.phone_number
+        )
+        context["email_is_verified"] = bool(
+            self.object.contact.email
+            and self.object.email_verified
+            and self.object.verified_email == self.object.contact.email
+        )
+        context["can_verify_phone"] = (
+            context["can_manage_lead"]
+            and not context["phone_is_verified"]
+        )
+        context["can_verify_email"] = (
+            context["can_manage_lead"]
+            and bool(self.object.contact.email)
+            and not context["email_is_verified"]
+        )
         context["can_resend_email"] = (
             self.request.user.is_staff
             and bool(self.object.contact.email)
@@ -396,6 +415,60 @@ class LeadDetailView(LoginRequiredMixin, DetailView):
         context["interactions"] = self.object.interactions.select_related("created_by").order_by("-interaction_date")
         context["lead_bookings"] = self.object.bookings.prefetch_related("payments").order_by("-created")
         return context
+
+
+class LeadContactVerificationView(LoginRequiredMixin, View):
+    """Allow CRM admins to manually verify a lead's current contact details."""
+
+    def post(self, request, pk):
+        if not is_crm_admin(request.user):
+            raise Http404
+
+        lead = get_accessible_lead(request.user, pk)
+        contact_type = request.POST.get("contact_type")
+
+        if contact_type == "phone":
+            phone_number = lead.contact.phone_number
+            if lead.phone_verified and lead.verified_phone_number == phone_number:
+                messages.info(request, "This phone number is already verified.")
+            else:
+                lead.phone_verified = True
+                lead.verified_phone_number = phone_number
+                lead.modified_by = request.user
+                lead.save(
+                    update_fields=[
+                        "phone_verified",
+                        "verified_phone_number",
+                        "modified_by",
+                        "modified",
+                    ]
+                )
+                messages.success(request, "Phone number marked as verified.")
+        elif contact_type == "email":
+            email = lead.contact.email
+            if not email:
+                messages.error(request, "Add an email address before verifying it.")
+            elif lead.email_verified and lead.verified_email == email:
+                messages.info(request, "This email address is already verified.")
+            else:
+                lead.email_verified = True
+                lead.verified_email = email
+                lead.email_verification_token = ""
+                lead.modified_by = request.user
+                lead.save(
+                    update_fields=[
+                        "email_verified",
+                        "verified_email",
+                        "email_verification_token",
+                        "modified_by",
+                        "modified",
+                    ]
+                )
+                messages.success(request, "Email address marked as verified.")
+        else:
+            messages.error(request, "Choose a valid contact detail to verify.")
+
+        return redirect("leads:lead_detail", pk=lead.pk)
 
 
 class LeadDrawerView(LoginRequiredMixin, View):

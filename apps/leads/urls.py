@@ -2,6 +2,7 @@ from django.urls import path
 from apps.leads import views
 from django.contrib.auth.decorators import login_required
 from apps.leads.views import (LeadListView, LeadDetailView,
+                              LeadContactVerificationView,
                               LeadDeleteView,
                               EnquiryPhoneVerificationView,
                               EnquiryPhoneUpdateView,
@@ -27,6 +28,7 @@ urlpatterns = [
     path("payment-request/<str:token>/", PaymentRequestView.as_view(), name="payment_request"),
     path("", login_required(LeadListView.as_view()), name="lead_list"),
     path("<int:pk>/", login_required(LeadDetailView.as_view()), name="lead_detail"),
+    path("<int:pk>/verify-contact/", LeadContactVerificationView.as_view(), name="lead_contact_verify"),
     path("<int:pk>/confirm-payment/", ConfirmManualAdvanceView.as_view(), name="confirm_manual_advance"),
     path("<int:pk>/reassign/", LeadReassignmentDrawerView.as_view(), name="lead_reassign"),
     path("<int:pk>/offer/", LeadOfferDrawerView.as_view(), name="lead_offer"),

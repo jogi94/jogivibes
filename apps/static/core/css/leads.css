@@ -1125,9 +1125,12 @@
 .lead-info-list > div { min-width: 0; padding-bottom: 8px; border-bottom: 1px solid #edf1f5; }
 .lead-info-list dt, .lead-history-meta dt { margin: 0 0 3px; color: #8392a8; font: 650 10px/1.35 system-ui, sans-serif; letter-spacing: .045em; }
 .lead-info-list dd, .lead-history-meta dd { color: #35445c; font: 13px/1.4 system-ui, sans-serif; }
+.lead-contact-value { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.lead-contact-verify-form { margin-top: 4px; }
 .verification-state { display: inline-flex; align-items: center; gap: 5px; }
 .verification-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #9aa8b8; }
-.verification-state.is-verified::before { background: #66a57c; }
+.verification-state.is-verified { padding: 2px 8px; border-radius: 999px; background: #eff8f1; color: #287447; font-weight: 600; }
+.verification-state.is-verified::before { display: none; }
 .verification-state.is-unverified::before { background: #d38a8a; }
 .lead-resend-form { margin-top: 5px; }
 .lead-inline-action { padding: 0; border: 0; background: none; color: #5876a1; font: 600 12px/1.4 system-ui, sans-serif; text-decoration: underline; cursor: pointer; }

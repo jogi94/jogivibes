@@ -88,19 +88,43 @@
             <dl class="lead-info-list">
                 <div>
                     <dt>Phone</dt>
-                    <dd>{{ lead.contact.phone_number }}</dd>
-                    <dt>Phone verification</dt>
-                    <dd><span class="verification-state {% if lead.phone_verified and lead.verified_phone_number == lead.contact.phone_number %}is-verified{% else %}is-unverified{% endif %}">
-                        {% if lead.phone_verified and lead.verified_phone_number == lead.contact.phone_number %}Verified{% else %}Unverified{% endif %}
-                    </span></dd>
+                    <dd class="lead-contact-value">
+                        {{ lead.contact.phone_number }}
+                        {% if phone_is_verified %}<span class="verification-state is-verified">Verified</span>{% endif %}
+                    </dd>
+                    {% if not phone_is_verified %}<dt>Phone verification</dt>{% endif %}
+                    {% if not phone_is_verified %}
+                    <dd><span class="verification-state is-unverified">Unverified</span></dd>
+                    {% endif %}
+                    {% if can_verify_phone %}
+                    <dd>
+                        <form method="post" action="{% url 'leads:lead_contact_verify' lead.pk %}" class="lead-contact-verify-form">
+                            {% csrf_token %}
+                            <input type="hidden" name="contact_type" value="phone">
+                            <button type="submit" class="lead-inline-action">Mark phone as verified</button>
+                        </form>
+                    </dd>
+                    {% endif %}
                 </div>
                 <div>
                     <dt>Email</dt>
-                    <dd>{{ lead.contact.email|default:"—" }}</dd>
-                    <dt>Email verification</dt>
-                    <dd><span class="verification-state {% if lead.email_verified and lead.verified_email == lead.contact.email %}is-verified{% else %}is-unverified{% endif %}">
-                        {% if lead.email_verified and lead.verified_email == lead.contact.email %}Verified{% else %}Unverified{% endif %}
-                    </span></dd>
+                    <dd class="lead-contact-value">
+                        {{ lead.contact.email|default:"—" }}
+                        {% if email_is_verified %}<span class="verification-state is-verified">Verified</span>{% endif %}
+                    </dd>
+                    {% if not email_is_verified %}<dt>Email verification</dt>{% endif %}
+                    {% if not email_is_verified %}
+                    <dd><span class="verification-state is-unverified">Unverified</span></dd>
+                    {% endif %}
+                    {% if can_verify_email %}
+                    <dd>
+                        <form method="post" action="{% url 'leads:lead_contact_verify' lead.pk %}" class="lead-contact-verify-form">
+                            {% csrf_token %}
+                            <input type="hidden" name="contact_type" value="email">
+                            <button type="submit" class="lead-inline-action">Mark email as verified</button>
+                        </form>
+                    </dd>
+                    {% endif %}
                     {% if can_resend_email %}
                     <dd>
                         <form method="post" action="{% url 'leads:enquiry_email_waiting' lead.pk %}?return_to=lead"
