@@ -9,6 +9,7 @@ from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.views.generic import TemplateView
 from apps.core.views import HomeView, DashboardView
+from apps.core.preferences_views import DashboardPreferencesView
 
 
 from apps.core.public_views import SignupView, journal_post
@@ -40,6 +41,7 @@ urlpatterns = [
         for page in ("about", "contact", "safety", "faq")
     ],
     path("dashboard/", login_required(DashboardView.as_view()), name="dashboard"),
+    path("dashboard/preferences/", DashboardPreferencesView.as_view(), name="dashboard_preferences"),
     path("trips/", include("apps.trips.urls", namespace="trips")),
 ]
 

@@ -1,0 +1,63 @@
+{% extends "layouts/dashboard.html" %}
+{% load static %}
+
+{% block title %}Preferences | Jogi Vibes{% endblock %}
+
+{% block styles %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'core/css/preferences.css' %}">
+{% endblock %}
+
+{% block dashboard_content %}
+    <section class="preferences-page" aria-labelledby="preferences-title">
+        <header class="preferences-page__header">
+            <div>
+                <p class="preferences-page__eyebrow">Dashboard settings</p>
+                <h1 id="preferences-title">Preferences</h1>
+            </div>
+        </header>
+
+        {% if messages %}
+            <div class="preferences-page__messages" role="status">
+                {% for message in messages %}
+                    <p>{{ message }}</p>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <div class="preferences-list">
+            {% for preference in preferences %}
+                <article class="preference-card">
+                    <div class="preference-card__details">
+                        <p class="preference-card__section">{{ preference.section }}</p>
+                        <h2>{{ preference.name }}</h2>
+                        {% if preference.help_text %}
+                            <p>{{ preference.help_text }}</p>
+                        {% endif %}
+                    </div>
+                    <form method="post" class="preference-card__form">
+                        {% csrf_token %}
+                        <input type="hidden" name="preference" value="{{ preference.identifier }}">
+                        <button
+                            class="preference-toggle{% if preference.enabled %} preference-toggle--enabled{% endif %}"
+                            type="submit"
+                            name="enabled"
+                            value="{% if preference.enabled %}false{% else %}true{% endif %}"
+                            role="switch"
+                            aria-checked="{{ preference.enabled|yesno:'true,false' }}"
+                            aria-label="{% if preference.enabled %}Disable{% else %}Enable{% endif %} {{ preference.name }}">
+                            <span class="preference-toggle__track" aria-hidden="true">
+                                <span class="preference-toggle__thumb"></span>
+                            </span>
+                            <span class="preference-toggle__state">
+                                {% if preference.enabled %}Enabled{% else %}Disabled{% endif %}
+                            </span>
+                        </button>
+                    </form>
+                </article>
+            {% empty %}
+                <p class="preferences-page__empty">No boolean preferences are registered.</p>
+            {% endfor %}
+        </div>
+    </section>
+{% endblock %}
