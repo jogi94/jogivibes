@@ -450,6 +450,18 @@
 .home-welcome p { font-size: 1.15rem; }
 .home-eyebrow { text-transform: uppercase; letter-spacing: .16em; font-weight: 700; font-size: .75rem !important; }
 .home-section { max-width: 1320px; margin: auto; padding: 96px 6vw; }
+.home-section#featured-trips { position: relative; isolation: isolate; }
+.home-section#featured-trips::before {
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 100vw;
+    transform: translateX(-50%);
+    background: linear-gradient(rgb(247 248 243 / .28), rgb(247 248 243 / .28)), url("../art/featured-adventures-bg.png") center / cover no-repeat;
+    content: "";
+}
 .home-section h2, .home-enquiry h2 { font-size: clamp(2rem, 4vw, 3.6rem); line-height: 1.08; margin: 12px 0; }
 .home-section-heading { display: flex; justify-content: space-between; align-items: end; gap: 24px; margin-bottom: 32px; }
 .home-section-heading a { color: #186b50; font-weight: 700; }

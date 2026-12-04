@@ -1,26 +1,42 @@
+{% load static %}
 <footer class="public-footer">
-    <div class="public-footer__layout">
-        <div class="public-footer__brand">
-            <a href="{% url 'home' %}" aria-label="Jogi Vibes home">Jogi Vibes</a>
+    <div class="public-footer__inner">
+        <div class="public-footer__main">
+            <section class="public-footer__about" aria-labelledby="footer-brand">
+                <a class="public-footer__brand" id="footer-brand" href="{% url 'home' %}">JOGI VIBES</a>
+                <p>Thoughtful journeys through the Himalayas, sacred rivers and the places that stay with you.</p>
+                <div class="public-footer__social" aria-label="Follow Jogi Vibes">
+                    <a href="https://www.instagram.com/jogi.vibes/" aria-label="Instagram">IG</a>
+                    <a href="https://wa.me/918527003014" aria-label="WhatsApp">WA</a>
+                </div>
+            </section>
+            <nav class="public-footer__links" aria-label="Explore Jogi Vibes">
+                <h2>Explore</h2>
+                <a href="{% url 'trips:list' %}">All trips</a>
+                <a href="{% url 'seasonal' %}">Seasonal trips</a>
+                <a href="{% url 'about' %}">About Jogi Vibes</a>
+                <a href="{% url 'faq' %}">Frequently asked questions</a>
+            </nav>
+            <nav class="public-footer__links" aria-label="Plan your trip">
+                <h2>Plan your trip</h2>
+                <a href="{% url 'safety' %}">Travel safety</a>
+                <a href="{% url 'leads:website_enquiry' %}">Send an enquiry</a>
+                <a href="{% url 'contact' %}">Contact us</a>
+            </nav>
+            <section class="public-footer__contact" aria-labelledby="footer-contact-title">
+                <h2 id="footer-contact-title">Get in touch</h2>
+                <a href="mailto:info.jogivibes@gmail.com"><span aria-hidden="true">✉</span> info.jogivibes@gmail.com</a>
+                <a href="https://wa.me/918527003014"><span aria-hidden="true">◉</span> WhatsApp us</a>
+                <a href="{% url 'contact' %}"><span aria-hidden="true">⌖</span> Contact details</a>
+            </section>
         </div>
-        <nav aria-label="Explore Jogi Vibes">
-            <h2>Explore</h2>
-            <a href="{% url 'trips:list' %}">All trips</a>
-            <a href="{% url 'seasonal' %}">Seasonal trips</a>
-            <a href="{% url 'about' %}">About Jogi Vibes</a>
-        </nav>
-        <nav aria-label="Trip planning">
-            <h2>Plan your trip</h2>
-            <a href="{% url 'safety' %}">Safety</a>
-            <a href="{% url 'faq' %}">FAQ</a>
-            <a href="{% url 'leads:website_enquiry' %}">Send an enquiry</a>
-        </nav>
-        <div>
-            <h2>Get in touch</h2>
-            <a href="mailto:info.jogivibes@gmail.com">info.jogivibes@gmail.com</a>
-            <a href="https://wa.me/918527003014">WhatsApp<span class="public-footer__external-arrow" aria-hidden="true"> ↗</span></a>
-            <a href="{% url 'contact' %}">Contact us</a>
+        <div class="public-footer__artwork" aria-hidden="true">
+            <div class="public-footer__wordmark">JOGI VIBES</div>
+            <img src="{% static 'core/art/footer-mountain-sketch.png' %}" alt="" loading="lazy" decoding="async">
+        </div>
+        <div class="public-footer__bottom">
+            <span>© {% now "Y" %} Jogi Vibes</span>
+            <span>Travel with purpose.</span>
         </div>
     </div>
-    <div class="public-footer__credit">© {% now "Y" %} Jogi Vibes</div>
 </footer>

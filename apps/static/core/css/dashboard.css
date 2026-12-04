@@ -121,16 +121,26 @@
 .dashboard {
     --dashboard-header-height: 64px;
     --dashboard-rail-width: clamp(3.5rem, 5vw, 5rem);
+    --dashboard-sidebar-width: var(--dashboard-rail-width);
+    --dashboard-footer-height: 56px;
     --dashboard-rail-inset: 5px;
 
-    min-height: 100vh;
+    position: relative;
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
     background: #f8fafc;
 }
 
+.dashboard.sidebar-open {
+    --dashboard-sidebar-width: min(15.625rem, 36vw);
+}
+
 .dashboard-header {
-    position: sticky;
-    inset-block-start: 0;
-    z-index: 3;
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 10;
     box-sizing: border-box;
     height: var(--dashboard-header-height);
     display: flex;
@@ -144,31 +154,44 @@
 .dashboard-layout {
     display: grid;
     grid-template-columns: var(--dashboard-rail-width) minmax(0, 1fr);
-    min-height: calc(100vh - var(--dashboard-header-height));
+    grid-template-rows: minmax(0, 1fr);
+    position: fixed;
+    inset: var(--dashboard-header-height) 0 var(--dashboard-footer-height);
+    min-height: 0;
+    overflow: hidden;
 }
 
 .dashboard.sidebar-open .dashboard-layout {
-    grid-template-columns: min(15.625rem, 36%) minmax(0, 1fr);
+    grid-template-columns: var(--dashboard-sidebar-width) minmax(0, 1fr);
 }
 
 .dashboard-sidebar {
     box-sizing: border-box;
+    grid-row: 1;
+    min-height: 0;
     padding: 14px var(--dashboard-rail-inset);
     background: #ffffff;
     border-inline-end: 1px solid #e5e7eb;
 }
 
 .dashboard-sidebar nav {
-    position: sticky;
+    position: relative;
     z-index: 2;
-    inset-block-start: calc(var(--dashboard-header-height) + 14px);
-    max-block-size: calc(100dvh - var(--dashboard-header-height) - 28px);
+    inset-block-start: auto;
+    max-block-size: 100%;
     overflow-y: auto;
 }
 
 .dashboard-main {
     min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
     padding: 28px;
+}
+
+.dashboard-main:has(.itinerary-page) {
+    overflow-x: hidden;
 }
 
 /* Sidebar toggle */
@@ -237,14 +260,16 @@
     }
 }
 
-/* Shared dashboard footer */
-.dashboard-layout { grid-template-rows: minmax(0, 1fr) auto; }
-.dashboard-sidebar { grid-row: 1 / 3; }
+/* Keep the shared dashboard shell pinned while the main panel scrolls. */
 .dashboard-footer {
-    position: sticky;
-    bottom: 0;
-    z-index: 2;
-    grid-column: 2;
+    position: fixed;
+    inset: auto 0 0 var(--dashboard-sidebar-width);
+    z-index: 8;
+    box-sizing: border-box;
+    height: var(--dashboard-footer-height);
+    display: flex;
+    align-items: center;
+    justify-content: center;
     padding: 18px 28px;
     border-top: 1px solid #e5e7eb;
     background: #fff;

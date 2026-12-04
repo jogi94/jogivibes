@@ -173,7 +173,11 @@
         <section class="lead-detail-card lead-notes-card">
             <div class="lead-card-heading"><span class="lead-section-icon"><i class="ti ti-notes" aria-hidden="true"></i></span><h2>Notes</h2></div>
             <div class="lead-notes" tabindex="0" aria-label="Lead notes"><p>{{ lead.notes|default:"No notes available."|linebreaksbr }}</p></div>
-            <a class="lead-secondary-button lead-notes-edit" href="{% url 'leads:lead_notes_drawer' lead.pk %}" up-layer="new" up-on-accepted="up.reload('.lead-detail-page')" up-mode="drawer" up-size="medium" up-target=".crm-drawer">Edit notes</a>
+            <a class="lead-secondary-button lead-notes-edit" href="{% url 'leads:lead_notes_drawer' lead.pk %}"
+               up-layer="new" up-on-accepted="up.reload('.lead-detail-page')" up-mode="drawer" up-size="large"
+               up-target=".crm-drawer" up-dismissable="key outside">
+                Edit notes
+            </a>
         </section>
 
         </aside>
