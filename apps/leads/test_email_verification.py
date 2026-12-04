@@ -70,6 +70,25 @@ class EmailVerificationTests(TestCase):
         self.assertIsNone(lead.preferred_schedule_id)
         self.assertEqual(len(mail.outbox), 1)
 
+    def test_assigned_staff_can_resend_unverified_email_from_lead_detail(self):
+        contact = Contact.objects.create(
+            full_name="Asha", phone_number="9876543210", email="asha@example.com"
+        )
+        lead = Lead.objects.create(
+            contact=contact, trip=self.trip, assigned_to=self.staff
+        )
+        detail_url = reverse("leads:lead_detail", args=[lead.pk])
+        self.assertContains(self.client.get(detail_url), "Resend verification")
+
+        resend_url = reverse("leads:enquiry_email_waiting", args=[lead.pk])
+        response = self.client.post(
+            f"{resend_url}?return_to=lead", follow=True
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.request["PATH_INFO"], detail_url)
+        self.assertContains(response, "A new verification email was sent.")
+        self.assertEqual(mail.outbox[-1].to, ["asha@example.com"])
+
     def test_email_change_and_resend_invalidate_old_links(self):
         contact = Contact.objects.create(full_name="Asha", phone_number="9876543210", email="asha@example.com")
         lead = Lead.objects.create(contact=contact, trip=self.trip, created_by=self.staff)

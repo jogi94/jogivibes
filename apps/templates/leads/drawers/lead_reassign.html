@@ -1,30 +1,29 @@
-<section class="lead-reassign-dialog" aria-labelledby="lead-reassign-title">
-    <h2 id="lead-reassign-title">Reassign lead</h2>
-    <p class="lead-reassign-contact">{{ lead.contact.full_name }}</p>
+{% extends 'leads/drawers/base.html' %}
 
-    <dl class="lead-reassign-current">
-        <dt>Current assignee</dt>
-        <dd>{{ lead.assigned_to|default:"Unassigned" }}</dd>
+{% block action_title %}Reassign lead{% endblock %}
+{% block action_icon %}ti-user-share{% endblock %}
+
+{% block action_content %}
+    <dl class="crm-action__summary">
+        <dt class="crm-action__muted">Current assignee</dt>
+        <dd class="crm-action__meta">{{ lead.assigned_to|default:"Unassigned" }}</dd>
     </dl>
 
     {% if saved %}
-        <p role="status">Assignment saved.</p>
-        <a href="{% url 'leads:lead_detail' lead.pk %}">Back to lead</a>
+        <p class="crm-action__notice" role="status">Assignment saved.</p>
+        <div class="crm-action__actions">
+            {% include 'leads/drawers/return_link.html' with label='Done' %}
+        </div>
     {% else %}
-        <form method="post" action="{% url 'leads:lead_reassign' lead.pk %}"
-              up-submit up-layer="current" up-target=".lead-reassign-dialog"
-              up-fail-target=".lead-reassign-dialog" up-history="false" up-disable>
+        <form class="crm-action__form" method="post" action="{% url 'leads:lead_reassign' lead.pk %}"
+              up-submit up-layer="current" up-target=".crm-action"
+              up-fail-target=".crm-action" up-history="false" up-disable>
             {% csrf_token %}
-            {{ form.non_field_errors }}
-            <div class="lead-reassign-field">
-                {{ form.assigned_to.label_tag }}
-                {{ form.assigned_to }}
-                {{ form.assigned_to.errors }}
-            </div>
-            <div class="lead-reassign-actions">
-                <button class="lead-reassign-cancel" type="button" up-dismiss>Cancel</button>
-                <button class="lead-reassign-save" type="submit">Save assignment</button>
+            {% include 'leads/drawers/fields.html' %}
+            <div class="crm-action__actions">
+                {% include 'leads/drawers/return_link.html' with label='Cancel' %}
+                <button class="crm-action__button" type="submit">Save assignment</button>
             </div>
         </form>
     {% endif %}
-</section>
+{% endblock %}

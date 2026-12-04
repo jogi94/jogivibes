@@ -13,23 +13,28 @@
         <p role="status">{{ message }}</p>
     {% endfor %}
     <div class="lead-page-header">
-        <div>
-            <h1>Leads</h1>
-            <p>Manage enquiries and customer follow-ups.</p>
+        <h1>Leads</h1>
+        <div class="lead-create-actions">
+            <a class="lead-button" href="{% url 'leads:create_enquiry_link' %}">Create enquiry link</a>
+            <a class="lead-button primary" href="{% url 'leads:website_enquiry' %}" target="_blank" rel="noopener">+ Add lead</a>
         </div>
-        <a class="dashboard-nav-link" href="{% url 'leads:create_enquiry_link' %}">Create enquiry link</a>
-        <a class="dashboard-nav-link" href="{% url 'leads:website_enquiry' %}" target="_blank" rel="noopener">Add New Lead</a>
     </div>
-
+    <section class="lead-panel" aria-label="Lead directory">
+    <nav class="lead-tabs" aria-label="Lead lists">
+        <a href="{% querystring tab=None page=None %}" {% if active_tab == "all" %}aria-current="page"{% endif %}>All leads</a>
+        <a href="{% querystring tab="today" page=None %}" {% if active_tab == "today" %}aria-current="page"{% endif %}>Due today</a>
+        <a href="{% querystring tab="unassigned" page=None %}" {% if active_tab == "unassigned" %}aria-current="page"{% endif %}>Unassigned</a>
+    </nav>
     <form method="get" class="lead-filters">
-        <input type="search" name="q" value="{{ search_query }}" placeholder="Search name, phone or email">
-        <select name="status">
+        {% if active_tab != "all" %}<input type="hidden" name="tab" value="{{ active_tab }}">{% endif %}
+        <input aria-label="Search name, phone or email" type="search" name="q" value="{{ search_query }}" placeholder="Search name, phone or email">
+        <select aria-label="Status" name="status">
             <option value="">All statuses</option>
             {% for value, label in status_choices %}
                 <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>
             {% endfor %}
         </select>
-        <select name="trip">
+        <select aria-label="Trip" name="trip">
             <option value="">All trips</option>
             {% for trip in trips %}
                 <option value="{{ trip.pk }}"
@@ -38,23 +43,24 @@
                 </option>
             {% endfor %}
         </select>
-        <input type="month" name="month" value="{{ selected_month }}">
+        <label>Follow-up date <input type="date" name="follow_up" value="{{ follow_up }}"></label>
+        <label>Departure month <input type="month" name="month" value="{{ selected_month }}"></label>
         <button type="submit">Filter</button>
-        <a href="{% url 'leads:lead_list' %}">Clear</a>
+        <a href="{% querystring q=None status=None trip=None month=None follow_up=None page=None %}">Clear</a>
     </form>
 
+    <div id="lead-results" aria-live="polite">
     <div class="lead-table-wrapper">
         <table class="lead-table">
             <thead>
                 <tr>
-                    <th>Contact</th>
+                    <th>Traveller</th>
                     <th>Trip</th>
                     <th>Status</th>
-                    <th>Source</th>
                     <th>Interest</th>
                     <th>Assigned To</th>
                     <th>Next Follow-up</th>
-                    <th>Action</th>
+                    <th aria-label="Actions"></th>
                 </tr>
             </thead>
             <tbody>
@@ -62,33 +68,41 @@
                     <tr>
                         <td>
                             <strong>
-                                <a href="{% url 'leads:lead_detail' lead.pk %}" up-layer="new"
-                                   up-on-dismissed="up.reload('.lead-page')" up-mode="drawer" up-size="large"
-                                   up-target=".lead-detail-page">
+                                <a href="{% url 'leads:lead_detail' lead.pk %}"
+                                   up-on-dismissed="up.reload('.lead-page')">
                                 {{ lead.contact.full_name }}
                                 </a>
                             </strong>
                             <small>{{ lead.contact.phone_number }}</small>
+                            <small>{{ lead.contact.email }}</small>
                         </td>
-                        <td>{{ lead.trip.name }}</td>
-                        <td>{{ lead.get_status_display }}</td>
-                        <td>{{ lead.source }}</td>
+                        <td><strong>{{ lead.trip.name }}</strong><small>{{ lead.get_source_display }}</small></td>
+                        <td><span class="lead-badge status-{{ lead.status|lower }}">{{ lead.get_status_display }}</span></td>
                         <td>{{ lead.get_interest_level_display }}</td>
                         <td>{{ lead.assigned_to|default:"Unassigned" }}</td>
-                        <td>{{ lead.next_follow_up_date|default:"—" }}</td>
+                        <td>{% if lead.days_overdue %}<span class="overdue" title="{{ lead.next_follow_up_date }}">{{ lead.days_overdue }} day{{ lead.days_overdue|pluralize }} overdue</span>{% elif lead.days_until_follow_up == 0 %}<strong class="due-today">Today</strong>{% else %}{{ lead.next_follow_up_date|date:"j M Y"|default:"—" }}{% endif %}</td>
                         <td>
-                            <a href="{% url 'leads:lead_share_trip' lead.pk %}" up-layer="new" up-mode="drawer" up-size="small" up-target=".crm-drawer">Share trip</a>
-                            <a href="{% url 'leads:lead_transactions' lead.pk %}" up-layer="new" up-mode="drawer" up-size="large" up-target=".crm-drawer">Transactions</a>
-                            {% if can_manage_lead %}<a href="{% url 'leads:lead_reassign' lead.pk %}" up-layer="new" up-on-accepted="up.reload('.lead-page')" up-mode="modal" up-size="medium" up-target=".lead-reassign-dialog" up-history="false">Reassign</a>{% endif %}
+                            <button class="lead-more" type="button" aria-label="Actions for {{ lead.contact.full_name }}" popovertarget="actions-{{ lead.pk }}" style="anchor-name: --lead-{{ lead.pk }}">•••</button>
+                            <div class="lead-action-menu" id="actions-{{ lead.pk }}" popover style="position-anchor: --lead-{{ lead.pk }}">
+                            <a href="{% url 'leads:lead_transactions' lead.pk %}" up-layer="new" up-mode="drawer"
+                               up-position="right" up-size="large" up-target=".crm-action" up-class="crm-action-layer"
+                               up-dismissable="key outside" up-history="false">Transactions</a>
+                            {% if can_manage_lead %}
+                            <a href="{% url 'leads:lead_reassign' lead.pk %}" up-layer="new" up-mode="drawer"
+                               up-position="right" up-size="medium" up-target=".crm-action" up-class="crm-action-layer"
+                               up-dismissable="key outside" up-history="false"
+                               up-on-accepted="up.reload('.lead-page')">Reassign</a>
+                            {% endif %}
                             {% if can_delete_lead %}
-                            <a class="lead-filters" href="{% url 'leads:lead_delete' pk=lead.pk %}" type="button"
+                            <a class="delete-action" href="{% url 'leads:lead_delete' pk=lead.pk %}" type="button"
                                up-layer="new" up-size="small"
                                up-target=".lead-delete-modal">Delete Lead</a>
                             {% endif %}
+                            </div>
                         </td>
                     </tr>
                 {% empty %}
-                    <tr><td colspan="6">No leads found.</td></tr>
+                    <tr><td colspan="7">No leads found.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
@@ -104,5 +118,11 @@
             {% endif %}
         </div>
     {% endif %}
+    </div>
+    </section>
 </div>
+{% endblock %}
+{% block scripts %}
+    {{ block.super }}
+    <script src="{% static 'core/js/lead-filters.js' %}" defer></script>
 {% endblock %}

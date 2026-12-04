@@ -1,206 +1,159 @@
-
 {% extends "layouts/dashboard.html" %}
 {% load static %}
-
 {% block title %}{{ lead.contact.full_name }} | Leads{% endblock %}
-
 {% block styles %}
     {{ block.super }}
     <link rel="stylesheet" href="{% static 'core/css/leads.css' %}">
 {% endblock %}
-
 {% block dashboard_content %}
 <div class="lead-detail-page">
-    {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
-    <nav class="lead-quick-actions" aria-label="Lead actions">
-        <a href="{% url 'leads:lead_share_trip' lead.pk %}" up-layer="new" up-mode="drawer" up-size="small" up-target=".crm-drawer">Share trip link</a>
-        <a href="{% url 'leads:lead_transactions' lead.pk %}" up-layer="new" up-mode="drawer" up-position="right" up-size="large" up-target=".crm-drawer">Transaction history</a>
-        {% if can_manage_lead %}<a href="{% url 'leads:lead_reassign' lead.pk %}" up-layer="new" up-on-accepted="up.reload('.lead-detail-page')" up-mode="modal" up-size="medium" up-target=".lead-reassign-dialog" up-history="false">Reassign</a>{% endif %}
-        {% if can_manage_offer %}<a href="{% url 'leads:lead_offer' lead.pk %}" up-layer="new" up-on-accepted="up.reload('.lead-detail-page')" up-mode="drawer" up-size="medium" up-target=".crm-drawer">Set agreed trip price</a>{% endif %}
-    </nav>
-    {% if manual_advance_form and lead.preferred_schedule %}
-    <section class="lead-detail-card"><h2>Confirm received advance</h2>
-        {% if payment_page_url %}<p>Share this payment request after confirming availability:</p><p><a href="{{ payment_page_url }}">{{ payment_page_url }}</a></p>{% endif %}
-        <p>Check the payment in Paytm or your bank before confirming. This reserves seats immediately.</p>
-        <a href="{% url 'leads:confirm_manual_advance' lead.pk %}" up-layer="new" up-on-accepted="up.reload('.lead-detail-page')" up-mode="drawer" up-size="medium" up-target=".crm-drawer">Record payment</a>
-    </section>{% endif %}
-    <!-- Lead header -->
-    <div class="lead-detail-header">
-        <div>
-            <a href="{% url 'leads:lead_list' %}" class="lead-back-link" up-dismiss>
-                <i class="ti ti-arrow-left"></i> Back to Leads
-            </a>
-            <div class="lead-title-row">
-                <h1>{{ lead.contact.full_name }}</h1>
-                <span class="lead-status">
-                    {{ lead.get_status_display }}
-                </span>
+    {% for message in messages %}<p class="lead-feedback" role="status">{{ message }}</p>{% endfor %}
+
+    <header class="lead-drawer-header">
+        <div class="lead-title-row">
+            <div>
+                <div class="lead-name-status"><h1>{{ lead.contact.full_name }}</h1><span class="lead-status">{{ lead.get_status_display }}</span></div>
+                <p>{{ lead.trip.name }}</p>
             </div>
-            <p>{{ lead.trip.name }}</p>
+            <div class="lead-status-controls">
+                <a href="{% url 'leads:lead_list' %}" class="lead-back-link" up-dismiss>Back</a>
+            </div>
         </div>
-    </div>
-    <div class="lead-detail-grid">
-        <!-- Lead information -->
-        <section class="lead-detail-card">
-            <h2>Lead Information</h2>
+    </header>
+
+    <nav class="lead-quick-actions" aria-label="Lead actions">
+        <div class="lead-actions-primary">
+<!--        <a href="{% url 'leads:lead_share_trip' lead.pk %}" up-layer="new" up-mode="drawer"-->
+<!--           up-position="right" up-size="medium" up-target=".crm-action" up-class="crm-action-layer"-->
+<!--           up-dismissable="key outside" up-history="false">-->
+<!--            <i class="ti ti-share" aria-hidden="true"></i>-->
+<!--            Share trip link-->
+<!--        </a>-->
+        {% if can_manage_lead %}
+        <a href="{% url 'leads:lead_reassign' lead.pk %}" up-layer="new" up-mode="drawer"
+           up-position="right" up-size="medium" up-target=".crm-action" up-class="crm-action-layer"
+           up-dismissable="key outside" up-history="false" up-on-accepted="up.reload('.lead-detail-page')">
+            <i class="ti ti-user-share" aria-hidden="true"></i>
+            Reassign
+        </a>
+        {% endif %}
+        {% if can_manage_offer %}
+        <a href="{% url 'leads:lead_offer' lead.pk %}" up-layer="new" up-mode="drawer"
+           up-position="right" up-size="medium" up-target=".crm-action" up-class="crm-action-layer"
+           up-dismissable="key outside" up-history="false" up-on-accepted="up.reload('.lead-detail-page')">
+            <i class="ti ti-tag" aria-hidden="true"></i>
+            Set price
+        </a>
+        {% endif %}
+        {% if manual_advance_form and lead.preferred_schedule %}
+        <a href="{% url 'leads:confirm_manual_advance' lead.pk %}" up-layer="new" up-mode="modal" up-size="medium"
+           up-target=".crm-drawer" up-dismissable="key outside" up-on-accepted="up.reload('.lead-detail-page')" up-history="false">
+            <i class="ti ti-wallet" aria-hidden="true"></i> Confirm received advance
+        </a>
+        {% endif %}
+        <a href="{% url 'leads:lead_interaction_drawer' lead.pk %}" up-layer="new" up-mode="drawer"
+           up-position="right" up-size="large" up-target=".crm-action" up-class="crm-action-layer"
+           up-dismissable="key outside" up-history="false" up-on-accepted="up.reload('.lead-detail-page')">
+            <i class="ti ti-message-circle" aria-hidden="true"></i> Record interaction
+        </a>
+        <a class="lead-status-cta" href="{% url 'leads:lead_status_drawer' lead.pk %}" up-layer="new" up-mode="drawer"
+           up-position="right" up-size="medium" up-target=".crm-action" up-class="crm-action-layer"
+           up-dismissable="key outside" up-history="false" up-on-accepted="up.reload('.lead-detail-page')">
+            <i class="ti ti-adjustments" aria-hidden="true"></i> Change lead status
+        </a>
+        </div>
+        <div class="lead-actions-history">
+        <a href="{% url 'leads:lead_transactions' lead.pk %}" up-layer="new" up-mode="drawer"
+           up-position="right" up-size="large" up-target=".crm-action" up-class="crm-action-layer"
+           up-dismissable="key outside" up-history="false">
+            <i class="ti ti-receipt" aria-hidden="true"></i>
+            Transaction history
+        </a>
+        <a href="{% url 'leads:lead_interaction_history' lead.pk %}" up-layer="new" up-mode="drawer"
+           up-position="right" up-size="large" up-target=".crm-action" up-class="crm-action-layer"
+           up-dismissable="key outside" up-history="false">
+            <i class="ti ti-history" aria-hidden="true"></i> Interaction history
+        </a>
+
+        </div>
+    </nav>
+
+    <div class="lead-detail-layout">
+        <div class="lead-detail-main">
+        <section class="lead-detail-card lead-info-card">
+            <div class="lead-card-heading">
+                <span class="lead-section-icon"><i class="ti ti-user" aria-hidden="true"></i></span>
+                <h2>Lead information</h2>
+            </div>
             <dl class="lead-info-list">
                 <div>
                     <dt>Phone</dt>
                     <dd>{{ lead.contact.phone_number }}</dd>
                     <dt>Phone verification</dt>
-                    <dd>{% if lead.phone_verified and lead.verified_phone_number == lead.contact.phone_number %}Verified{% else %}Unverified{% endif %}</dd>
+                    <dd><span class="verification-state {% if lead.phone_verified and lead.verified_phone_number == lead.contact.phone_number %}is-verified{% else %}is-unverified{% endif %}">
+                        {% if lead.phone_verified and lead.verified_phone_number == lead.contact.phone_number %}Verified{% else %}Unverified{% endif %}
+                    </span></dd>
                 </div>
                 <div>
                     <dt>Email</dt>
                     <dd>{{ lead.contact.email|default:"—" }}</dd>
                     <dt>Email verification</dt>
-                    <dd>{% if lead.email_verified and lead.verified_email == lead.contact.email %}Verified{% else %}Unverified{% endif %}</dd>
-                    {% if request.user == lead.created_by and not lead.email_verified %}<dd><a href="{% url 'leads:enquiry_email_waiting' lead.pk %}">Send verification email</a></dd>{% endif %}
+                    <dd><span class="verification-state {% if lead.email_verified and lead.verified_email == lead.contact.email %}is-verified{% else %}is-unverified{% endif %}">
+                        {% if lead.email_verified and lead.verified_email == lead.contact.email %}Verified{% else %}Unverified{% endif %}
+                    </span></dd>
+                    {% if can_resend_email %}
+                    <dd>
+                        <form method="post" action="{% url 'leads:enquiry_email_waiting' lead.pk %}?return_to=lead"
+                              class="lead-resend-form" up-submit up-layer="current"
+                              up-target=".lead-detail-page" up-fail-target=".crm-drawer" up-history="false">
+                            {% csrf_token %}
+                            <button type="submit" class="lead-inline-action">Resend verification</button>
+                        </form>
+                    </dd>
+                    {% endif %}
                 </div>
-                <div>
-                    <dt>City</dt>
-                    <dd>{{ lead.contact.city|default:"—" }}</dd>
-                </div>
-                <div>
-                    <dt>Trip</dt>
-                    <dd>{{ lead.trip.name }}</dd>
-                </div>
-                <div>
-                    <dt>Source</dt>
-                    <dd>{{ lead.source }}</dd>
-                </div>
+                <div><dt>City</dt><dd>{{ lead.contact.city|default:"—" }}</dd></div>
+                <div><dt>Trip</dt><dd>{{ lead.trip.name }}</dd></div>
+                <div><dt>Source</dt><dd>{{ lead.get_source_display }}</dd></div>
                 {% if lead.enquiry_link %}
-                <div>
-                    <dt>Link created by</dt>
-                    <dd>{{ lead.enquiry_link.created_by|default:"—" }}</dd>
-                    <dt>Campaign</dt>
-                    <dd>{{ lead.enquiry_link.campaign_name|default:"—" }}</dd>
-                    <dt>Reference person</dt>
-                    <dd>{{ lead.enquiry_link.reference_name|default:"—" }}</dd>
-                </div>
+                <div><dt>Link created by</dt><dd>{{ lead.enquiry_link.created_by|default:"—" }}</dd>
+                    <dt>Campaign</dt><dd>{{ lead.enquiry_link.campaign_name|default:"—" }}</dd>
+                    <dt>Reference person</dt><dd>{{ lead.enquiry_link.reference_name|default:"—" }}</dd></div>
                 {% else %}
-                <div>
-                    <dt>Created by</dt>
-                    <dd>{{ lead.created_by|default:"—" }}</dd>
-                </div>
+                <div><dt>Created by</dt><dd>{{ lead.created_by|default:"—" }}</dd></div>
                 {% endif %}
-                <div>
-                    <dt>Group Size</dt>
-                    <dd>{{ lead.group_size }}</dd>
-                </div>
-                <div>
-                    <dt>Departure City</dt>
-                    <dd>{{ lead.preferred_schedule.joining_point|default:"—" }}</dd>
-                </div>
-                <div>
-                    <dt>Preferred Departure Month</dt>
-                    <dd>{{ lead.preferred_departure_month|date:"F Y"|default:"—" }}</dd>
-                </div>
-                <div>
-                    <dt>Preferred Departure Date</dt>
-                    <dd>{{ lead.preferred_departure_date|default:"—" }}</dd>
-                </div>
-                <div>
-                    <dt>Interest Level</dt>
-                    <dd>{{ lead.get_interest_level_display }}</dd>
-                </div>
-                <div>
-                    <dt>Assigned To</dt>
-                    <dd>{{ lead.assigned_to|default:"Unassigned" }}</dd>
-                    {% if can_manage_lead %}<dd><a href="{% url 'leads:lead_reassign' lead.pk %}" up-layer="new" up-on-accepted="up.reload('.lead-detail-page')" up-mode="modal" up-size="medium" up-target=".lead-reassign-dialog" up-history="false">Reassign lead</a></dd>{% endif %}
-                </div>
-                <div>
-                    <dt>Next Follow-up</dt>
-                    <dd>{{ lead.next_follow_up_date|default:"—" }}</dd>
-                </div>
-                <div>
-                    <dt>Next Action</dt>
-                    <dd>{{ lead.next_follow_up_action|default:"—" }}</dd>
-                </div>
-                <div>
-                    <dt>Campaign</dt>
-                    <dd>{{ lead.campaign|default:"—" }}</dd>
-                </div>
+                <div><dt>Group size</dt><dd>{{ lead.group_size }}</dd></div>
+                <div><dt>Departure city</dt><dd>{{ lead.preferred_schedule.joining_point|default:"—" }}</dd></div>
+                <div><dt>Preferred departure month</dt><dd>{{ lead.preferred_departure_month|date:"F Y"|default:"—" }}</dd></div>
+                <div><dt>Preferred departure date</dt><dd>{{ lead.preferred_departure_date|default:"—" }}</dd></div>
+                <div><dt>Interest level</dt><dd>{{ lead.get_interest_level_display }}</dd></div>
+                <div><dt>Assigned to</dt><dd>{{ lead.assigned_to|default:"Unassigned" }}</dd></div>
             </dl>
-            <div class="lead-notes">
-                <h3>Notes</h3>
-                <p>{{ lead.notes|default:"No notes available."|linebreaksbr }}</p>
-            </div>
         </section>
-        <!-- Update lead status -->
-        <section class="lead-detail-card">
-            <h2>Update Lead Status</h2>
 
-            <a href="{% url 'leads:lead_status_drawer' lead.pk %}" up-layer="new" up-on-accepted="up.reload('.lead-detail-page')" up-mode="drawer" up-size="small" up-target=".crm-drawer">Change lead status</a>
+        </div>
+        <aside class="lead-detail-aside" aria-label="Lead actions and follow-up">
+        <section class="lead-detail-card lead-followup-card">
+            <div class="lead-card-heading">
+                <span class="lead-section-icon"><i class="ti ti-calendar-event" aria-hidden="true"></i></span>
+                <h2>Next follow-up</h2>
+            </div>
+            <dl class="lead-followup-details">
+                <div><dt>Follow-up date</dt><dd>{{ lead.next_follow_up_date|default:"—" }}</dd></div>
+                <div><dt>Next action</dt><dd>{{ lead.next_follow_up_action|default:"—" }}</dd></div>
+                <div><dt>Campaign</dt><dd>{{ lead.campaign|default:"—" }}</dd></div>
+                {% if lead.enquiry_link %}<div><dt>Reference person</dt><dd>{{ lead.enquiry_link.reference_name|default:"—" }}</dd></div>{% endif %}
+            </dl>
         </section>
-        <!-- Record new interaction -->
-        <section class="lead-detail-card">
-            <h2>Record New Interaction</h2>
-            <a href="{% url 'leads:lead_interaction_drawer' lead.pk %}" up-layer="new" up-on-accepted="up.reload('.lead-detail-page')" up-mode="drawer" up-size="medium" up-target=".crm-drawer">Log interaction</a>
+
+        <section class="lead-detail-card lead-notes-card">
+            <div class="lead-card-heading"><span class="lead-section-icon"><i class="ti ti-notes" aria-hidden="true"></i></span><h2>Notes</h2></div>
+            <div class="lead-notes" tabindex="0" aria-label="Lead notes"><p>{{ lead.notes|default:"No notes available."|linebreaksbr }}</p></div>
+            <a class="lead-secondary-button lead-notes-edit" href="{% url 'leads:lead_notes_drawer' lead.pk %}" up-layer="new" up-on-accepted="up.reload('.lead-detail-page')" up-mode="drawer" up-size="medium" up-target=".crm-drawer">Edit notes</a>
         </section>
-        <!-- Interaction history -->
-        <section class="lead-detail-card">
-            <h2>Interaction History</h2>
-            {% for interaction in interactions %}
-                <article class="lead-timeline-item">
-                    <div class="lead-timeline-heading">
-                        <strong>{{ interaction.get_interaction_type_display }}</strong>
-                        <small>{{ interaction.interaction_date|date:"d M Y, h:i A" }}</small>
-                    </div>
-                    <p>{{ interaction.summary }}</p>
-                    <dl class="lead-history-meta">
-                        <div>
-                            <dt>Channel</dt>
-                            <dd>{{ interaction.get_channel_display }}</dd>
-                        </div>
-                        <div>
-                            <dt>Result</dt>
-                            <dd>{{ interaction.get_contact_result_display }}</dd>
-                        </div>
-                        <div>
-                            <dt>Recorded by</dt>
-                            <dd>{{ interaction.created_by|default:"—" }}</dd>
-                        </div>
-                    </dl>
-                    {% if interaction.objection %}
-                        <p><strong>Objection:</strong> {{ interaction.objection }}</p>
-                    {% endif %}
-                    {% if interaction.next_action %}
-                        <p><strong>Next action:</strong> {{ interaction.next_action }}</p>
-                    {% endif %}
-                    {% if interaction.next_follow_up_date %}
-                        <p>
-                            <strong>Follow-up:</strong>
-                            {{ interaction.next_follow_up_date }}
-                        </p>
-                    {% endif %}
-                </article>
-            {% empty %}
-                <p class="lead-empty-message">No interactions recorded yet.</p>
-            {% endfor %}
-        </section>
-        <!-- Status history -->
-        <section class="lead-detail-card">
-            <h2>Status History</h2>
-            {% for history in status_history %}
-                <article class="lead-status-history-item">
-                    <strong>
-                        {{ history.get_previous_status_display }}
-                        &rarr;
-                        {{ history.get_new_status_display }}
-                    </strong>
-                    <small>{{ history.changed_at|date:"d M Y, h:i A" }}</small>
-                    {% if history.reason %}
-                        <p>{{ history.reason }}</p>
-                    {% endif %}
-                    <small>
-                        Changed by: {{ history.changed_by|default:"—" }}
-                    </small>
-                </article>
-            {% empty %}
-                <p class="lead-empty-message">No status changes recorded.</p>
-            {% endfor %}
-        </section>
+
+        </aside>
     </div>
 </div>
+
 {% endblock %}

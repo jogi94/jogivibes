@@ -1,29 +1,111 @@
 {% extends "layouts/dashboard.html" %}
+{% load static %}
 {% block title %}Create enquiry link | Jogi Vibes{% endblock %}
+{% block styles %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'core/css/leads.css' %}">
+{% endblock %}
 {% block dashboard_content %}
-<main class="lead-page">
-  <h1>Create enquiry link</h1>
-  <p>Choose a trip and add optional attribution details.</p>
-  <form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Create link</button></form>
-  {% if share_url %}
-  <section aria-live="polite"><h2>Share this link</h2>
-    <label for="share-url">Public enquiry link</label>
-    <input id="share-url" value="{{ share_url }}" readonly>
-    <button type="button" id="copy-link">Copy link</button>
-    <span id="copy-status" role="status"></span>
-  </section>
-  <script>
-  document.getElementById('copy-link').addEventListener('click', async function () {
-    const input = document.getElementById('share-url');
-    try {
-      await navigator.clipboard.writeText(input.value);
-      document.getElementById('copy-status').textContent = 'Link copied';
-    } catch (error) {
-      input.select();
-      document.getElementById('copy-status').textContent = 'Select and copy the link above';
-    }
-  });
-  </script>
-  {% endif %}
-</main>
+<div class="lead-page enquiry-link-page">
+  <nav class="enquiry-breadcrumb" aria-label="Breadcrumb">
+    <a href="{% url 'leads:lead_list' %}">Leads</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">Create enquiry link</span>
+  </nav>
+
+  <div class="enquiry-page-heading">
+    <div>
+      <h1>Create an enquiry link</h1>
+      <p>Share a trip enquiry form and track where each enquiry came from.</p>
+    </div>
+    <a class="enquiry-back-link" href="{% url 'leads:lead_list' %}">← Back to leads</a>
+  </div>
+
+  <div class="enquiry-link-layout">
+    <section class="enquiry-link-card">
+      <div class="enquiry-card-title">
+        <span class="enquiry-link-icon" aria-hidden="true"><i class="ti ti-link"></i></span>
+        <h2>Link details</h2>
+      </div>
+
+      <form method="post" class="enquiry-link-form">
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+          <div class="enquiry-form-errors" role="alert">{{ form.non_field_errors }}</div>
+        {% endif %}
+        <div class="enquiry-field">
+          {{ form.trip.label_tag }}
+          {{ form.trip }}
+          {{ form.trip.errors }}
+        </div>
+        <div class="enquiry-field">
+          {{ form.campaign_name.label_tag }}
+          {{ form.campaign_name }}
+          {{ form.campaign_name.errors }}
+        </div>
+        <div class="enquiry-field">
+          {{ form.reference_name.label_tag }}
+          {{ form.reference_name }}
+          {{ form.reference_name.errors }}
+        </div>
+
+        <p class="enquiry-field-note"><i class="ti ti-info-circle" aria-hidden="true"></i> These details are recorded with incoming enquiries.</p>
+        <button class="enquiry-submit-button" type="submit">Generate enquiry link</button>
+      </form>
+
+      {% if share_url %}
+        <section class="enquiry-generated-link" aria-live="polite">
+          <div>
+            <h2>Your enquiry link is ready</h2>
+            <p>Share this link with travellers. Their enquiry will be connected to the trip and attribution details above.</p>
+          </div>
+          <label for="share-url">Public enquiry link</label>
+          <div class="enquiry-copy-row">
+            <input id="share-url" value="{{ share_url }}" readonly>
+            <button type="button" id="copy-link" class="enquiry-copy-button">Copy link</button>
+          </div>
+          <span id="copy-status" role="status"></span>
+        </section>
+        <script>
+          document.getElementById("copy-link").addEventListener("click", async function () {
+            const input = document.getElementById("share-url");
+            const status = document.getElementById("copy-status");
+            try {
+              await navigator.clipboard.writeText(input.value);
+              status.textContent = "Link copied";
+            } catch (error) {
+              input.focus();
+              input.select();
+              status.textContent = "Select and copy the link above";
+            }
+          });
+        </script>
+      {% endif %}
+    </section>
+
+    <aside class="enquiry-help-column">
+      <section class="enquiry-link-card enquiry-how-card">
+        <div class="enquiry-card-title">
+          <h2>How it works</h2>
+          <span class="enquiry-how-icon" aria-hidden="true"><i class="ti ti-link"></i></span>
+        </div>
+        <ol class="enquiry-steps">
+          <li>
+            <span>1</span>
+            <div><h3>Choose a trip</h3><p>Select the trip for which you want to collect enquiries.</p></div>
+          </li>
+          <li>
+            <span>2</span>
+            <div><h3>Add campaign or referrer details if needed</h3><p>Optionally add a campaign name or reference person to understand where enquiries came from.</p></div>
+          </li>
+          <li>
+            <span>3</span>
+            <div><h3>Generate and share your link</h3><p>Create a unique enquiry link and share it on Instagram, WhatsApp, email, or another channel.</p></div>
+          </li>
+        </ol>
+      </section>
+      <p class="enquiry-public-note"><i class="ti ti-world" aria-hidden="true"></i> People can submit the form without logging in.</p>
+    </aside>
+  </div>
+</div>
 {% endblock %}

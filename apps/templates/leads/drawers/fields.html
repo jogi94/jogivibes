@@ -1,0 +1,12 @@
+{{ form.non_field_errors }}
+{% for field in form.hidden_fields %}{{ field }}{{ field.errors }}{% endfor %}
+<div class="crm-action__fields">
+    {% for field in form.visible_fields %}
+        <div class="crm-action__field crm-action__field--{{ field.name }}">
+            {{ field.label_tag }}
+            {{ field }}
+            {% if field.help_text %}<p class="crm-action__muted" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
+            {{ field.errors }}
+        </div>
+    {% endfor %}
+</div>

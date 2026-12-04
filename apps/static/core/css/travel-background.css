@@ -1,6 +1,7 @@
 .travel-background {
     --travel-overlay-top: rgb(10 25 23 / 48%);
     --travel-overlay-bottom: rgb(10 25 23 / 34%);
+    --travel-background-image: url("../art/valley.webp");
 
     box-sizing: border-box;
     min-block-size: 100vh;

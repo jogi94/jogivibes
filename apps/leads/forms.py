@@ -91,12 +91,17 @@ class WebsiteEnquiryForm(forms.Form):
 
     consent = forms.BooleanField(label="I agree to be contacted about this enquiry")
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, lock_trip=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["trip"].queryset = Trip.objects.filter(
             status=TripStatus.PUBLISHED
         )
-        trip_id = self.data.get("trip") if self.is_bound else self.initial.get("trip")
+        self.fields["trip"].disabled = lock_trip
+        trip_id = (
+            self.initial.get("trip")
+            if lock_trip or not self.is_bound
+            else self.data.get("trip") or self.initial.get("trip")
+        )
         schedules = enquiry_schedules_for_trip(trip_id)
         if not schedules.exclude(joining_point="").exists():
             for name in ("joining_point", "preferred_departure_month", "preferred_schedule"):

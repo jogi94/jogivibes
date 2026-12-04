@@ -27,3 +27,8 @@
     width: auto;
     margin: 0;
 }
+
+
+/* Trip-prefilled public enquiry links keep attribution consistent. */
+.trip-lock-note { color: #64748b; font-size: 13px; }
+.public-enquiry-form select:disabled { background-color: #f4f7f5; color: #42544d; opacity: 1; cursor: not-allowed; }

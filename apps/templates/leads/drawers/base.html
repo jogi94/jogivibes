@@ -1,0 +1,19 @@
+{% extends "layouts/dashboard.html" %}
+
+{% block title %}Lead actions{% endblock %}
+
+{% block dashboard_content %}
+<section class="crm-action" aria-labelledby="crm-action-title">
+    <header class="crm-action__header">
+        <span class="crm-action__icon" aria-hidden="true"><i class="ti {% block action_icon %}ti-user{% endblock %}"></i></span>
+        <div>
+            <h1 id="crm-action-title" class="crm-action__title">{% block action_title %}{% endblock %}</h1>
+            <p class="crm-action__context">{{ lead.contact.full_name }}{% if lead.trip.name %} <span aria-hidden="true">·</span> {{ lead.trip.name }}{% endif %}</p>
+        </div>
+    </header>
+    <div class="crm-action__body">
+        <p class="crm-action__description">{% block action_description %}{% endblock %}</p>
+        {% block action_content %}{% endblock %}
+    </div>
+</section>
+{% endblock %}

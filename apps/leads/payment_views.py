@@ -45,7 +45,15 @@ def accept_saved_drawer(response):
 class ConfirmManualAdvanceView(LoginRequiredMixin, View):
     def get(self, request, pk):
         lead = get_accessible_lead(request.user, pk)
-        return render(request, "leads/drawers/confirm_advance.html", {"lead": lead, "form": ManualAdvanceForm(lead=lead)})
+        context = {"lead": lead, "form": ManualAdvanceForm(lead=lead)}
+        if quote_for_payment_request(lead) is not None:
+            token = signing.dumps(
+                {"lead": lead.pk, "schedule": lead.preferred_schedule_id, "group": lead.group_size},
+                salt="leads.manual-payment", compress=True,
+            )
+            from django.urls import reverse
+            context["payment_page_url"] = request.build_absolute_uri(reverse("leads:payment_request", args=[token]))
+        return render(request, "leads/drawers/confirm_advance.html", context)
 
     def post(self, request, pk):
         from apps.bookings.services.manual_advance import confirm_manual_advance

@@ -1,0 +1,8 @@
+<section class="crm-drawer">
+  <button type="button" class="crm-drawer-close" up-dismiss aria-label="Close">×</button>
+  <p class="section-eyebrow">LEAD DETAILS</p><h2>Edit notes · {{ lead.contact.full_name }}</h2>
+  {% if saved %}<p role="status">Notes saved.</p>{% else %}
+  <form method="post" action="{% url 'leads:lead_notes_drawer' lead.pk %}" up-submit up-layer="current" up-target=".crm-drawer" up-fail-target=".crm-drawer" up-history="false">
+    {% csrf_token %}<label for="lead-notes-input">Notes</label><textarea id="lead-notes-input" name="notes" rows="8">{{ lead.notes }}</textarea><button type="submit">Save notes</button>
+  </form>{% endif %}
+</section>

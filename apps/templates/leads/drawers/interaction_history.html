@@ -1,0 +1,36 @@
+{% extends "leads/drawers/base.html" %}
+
+{% block action_title %}Interaction history{% endblock %}
+{% block action_icon %}ti-history{% endblock %}
+
+{% block action_content %}
+<ol class="crm-action__records">
+    {% for interaction in interactions %}
+        <li class="crm-action__record">
+            <div class="crm-action__record-heading">
+                <div>
+                    <h2>{{ interaction.get_interaction_type_display }}</h2>
+                    <time class="crm-action__muted" datetime="{{ interaction.interaction_date|date:'c' }}">{{ interaction.interaction_date|date:"d M Y, h:i A" }}</time>
+                </div>
+                <span class="crm-action__badge">{{ interaction.get_contact_result_display }}</span>
+            </div>
+            <p class="crm-action__summary-text">{{ interaction.summary|linebreaksbr }}</p>
+            <dl class="crm-action__metrics">
+                <div><dt>Channel</dt><dd>{{ interaction.get_channel_display }}</dd></div>
+                <div><dt>Recorded by</dt><dd>{{ interaction.created_by|default:"—" }}</dd></div>
+                {% if interaction.next_follow_up_date %}
+                    <div><dt>Follow-up date</dt><dd>{{ interaction.next_follow_up_date|date:"d M Y" }}</dd></div>
+                {% endif %}
+                {% if interaction.next_action %}<div><dt>Next action</dt><dd>{{ interaction.next_action }}</dd></div>{% endif %}
+                {% if interaction.objection %}<div><dt>Objection</dt><dd>{{ interaction.objection }}</dd></div>{% endif %}
+            </dl>
+        </li>
+    {% empty %}
+        <li class="crm-action__empty">
+            <i class="ti ti-messages" aria-hidden="true"></i>
+            <p>No interactions recorded yet.</p>
+        </li>
+    {% endfor %}
+</ol>
+<div class="crm-action__actions">{% include "leads/drawers/return_link.html" %}</div>
+{% endblock %}

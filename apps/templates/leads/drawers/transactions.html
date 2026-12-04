@@ -1,7 +1,42 @@
-<section class="crm-drawer">
-  <button type="button" class="crm-drawer-close" up-dismiss aria-label="Close">×</button>
-  <p class="section-eyebrow">PAYMENT RECORDS</p><h2>Transaction history · {{ lead.contact.full_name }}</h2>
-  {% for booking in bookings %}<article class="lead-status-history-item"><h3>Booking #{{ booking.pk }} · {{ booking.get_status_display }}</h3><p>{{ booking.price_currency }} {{ booking.final_amount }} · {{ booking.created|date:"d M Y, h:i A" }}</p>
-    {% for payment in booking.payments.all %}<p>{{ payment.currency }} {{ payment.amount }} · {{ payment.get_status_display }} · {{ payment.get_method_display }}{% if payment.provider_transaction_id %}<br>Reference: {{ payment.provider_transaction_id }}{% endif %}</p>{% empty %}<p>No payments recorded for this booking.</p>{% endfor %}
-  </article>{% empty %}<p>No booking or transaction records are linked to this lead yet.</p>{% endfor %}
-</section>
+{% extends "leads/drawers/base.html" %}
+
+{% block action_title %}Transaction history{% endblock %}
+{% block action_icon %}ti-receipt{% endblock %}
+
+{% block action_content %}
+<ul class="crm-action__records">
+    {% for booking in bookings %}
+        <li class="crm-action__record">
+            <div class="crm-action__record-heading">
+                <div>
+                    <h2>Booking #{{ booking.pk }}</h2>
+                    <time class="crm-action__muted" datetime="{{ booking.created|date:'c' }}">{{ booking.created|date:"d M Y, h:i A" }}</time>
+                </div>
+                <span class="crm-action__badge">{{ booking.get_status_display }}</span>
+            </div>
+            <dl class="crm-action__metrics">
+                <div><dt>Booking total</dt><dd>{{ booking.price_currency }} {{ booking.final_amount }}</dd></div>
+            </dl>
+            <ul class="crm-action__payments">
+                {% for payment in booking.payments.all %}
+                    <li>
+                        <div class="crm-action__record-heading">
+                            <div><strong>{{ payment.currency }} {{ payment.amount }}</strong><span class="crm-action__muted">{{ payment.get_method_display }}</span></div>
+                            <span class="crm-action__badge">{{ payment.get_status_display }}</span>
+                        </div>
+                        {% if payment.provider_transaction_id %}<p class="crm-action__muted">Reference · {{ payment.provider_transaction_id }}</p>{% endif %}
+                    </li>
+                {% empty %}
+                    <li class="crm-action__muted">No payments recorded for this booking.</li>
+                {% endfor %}
+            </ul>
+        </li>
+    {% empty %}
+        <li class="crm-action__empty">
+            <i class="ti ti-receipt" aria-hidden="true"></i>
+            <p>No bookings or payments recorded yet.</p>
+        </li>
+    {% endfor %}
+</ul>
+<div class="crm-action__actions">{% include "leads/drawers/return_link.html" %}</div>
+{% endblock %}

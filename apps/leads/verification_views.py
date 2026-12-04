@@ -1,9 +1,10 @@
 """Views for existing enquiry email and phone verification flows."""
 import logging
 
+from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.core.cache import cache
-from django.core.exceptions import ImproperlyConfigured, ValidationError
+from django.core.exceptions import ImproperlyConfigured, PermissionDenied, ValidationError
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.decorators import method_decorator
@@ -13,6 +14,7 @@ from django.views.generic import FormView, TemplateView, View
 from apps.leads.email_verification import send_verification_email, verify_email_token
 from apps.leads.forms import EnquiryPhoneUpdateForm, LeadPhoneVerificationForm
 from apps.leads.models import Contact, Lead
+from apps.leads.permissions import get_accessible_lead
 from apps.leads.services import send_lead_phone_otp, verify_lead_phone_otp
 
 logger = logging.getLogger(__name__)
@@ -21,7 +23,14 @@ logger = logging.getLogger(__name__)
 @method_decorator(never_cache, name="dispatch")
 class EnquiryEmailWaitingView(LoginRequiredMixin, UserPassesTestMixin, View):
     def test_func(self):
-        self.lead = get_object_or_404(Lead.objects.select_related("contact"), pk=self.kwargs["pk"], created_by=self.request.user)
+        try:
+            self.lead = get_accessible_lead(self.request.user, self.kwargs["pk"])
+        except PermissionDenied:
+            self.lead = get_object_or_404(
+                Lead.objects.select_related("contact"),
+                pk=self.kwargs["pk"],
+                created_by=self.request.user,
+            )
         return self.request.user.is_staff
 
     def get(self, request, pk):
@@ -32,17 +41,24 @@ class EnquiryEmailWaitingView(LoginRequiredMixin, UserPassesTestMixin, View):
 
     def post(self, request, pk):
         if self.lead.email_verified and self.lead.verified_email == self.lead.contact.email:
-            request.session["lead_email_message"] = "This email is already verified."
+            feedback = "This email is already verified."
         elif not cache.add(f"lead-email-resend:{self.lead.pk}", True, 60):
-            request.session["lead_email_message"] = "Please wait a minute before sending another email."
+            feedback = "Please wait a minute before sending another email."
         else:
             try:
                 send_verification_email(self.lead)
-                request.session["lead_email_message"] = "A new verification email was sent."
+                feedback = "A new verification email was sent."
             except Exception:
                 logger.exception("Unable to resend enquiry verification email")
-                request.session["lead_email_message"] = "The email could not be sent. Please try again."
+                feedback = "The email could not be sent. Please try again."
+
+        if request.GET.get("return_to") == "lead":
+            messages.info(request, feedback)
+            return redirect("leads:lead_detail", pk=pk)
+
+        request.session["lead_email_message"] = feedback
         return redirect("leads:enquiry_email_waiting", pk=pk)
+
 
 
 @method_decorator(never_cache, name="dispatch")

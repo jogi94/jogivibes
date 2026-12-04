@@ -1,3 +1,28 @@
-<section class="crm-drawer"><button type="button" class="crm-drawer-close" up-dismiss aria-label="Close">×</button><p class="section-eyebrow">LEAD STATUS</p><h2>Update {{ lead.contact.full_name }}</h2>
-{% if saved %}<p role="status">Status saved. Close this drawer to view the updated lead.</p>{% else %}<form method="post" up-submit up-layer="current" up-target=".crm-drawer"
-      up-fail-target=".crm-drawer" up-history="false" action="{% url 'leads:lead_status_drawer' lead.pk %}">{% csrf_token %}{{ form.non_field_errors }}{% for field in form %}<div class="lead-form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<small class="lead-form-error">{{ error }}</small>{% endfor %}</div>{% endfor %}<button type="submit">Save status</button></form>{% endif %}</section>
+{% extends 'leads/drawers/base.html' %}
+
+{% block action_title %}Change lead status{% endblock %}
+{% block action_icon %}ti-list-check{% endblock %}
+
+{% block action_content %}
+    {% if saved %}
+        <p class="crm-action__notice" role="status">Status saved.</p>
+        <div class="crm-action__actions">
+            {% include 'leads/drawers/return_link.html' with label='Done' %}
+        </div>
+    {% else %}
+        <dl class="crm-action__summary">
+            <dt class="crm-action__muted">Current status</dt>
+            <dd class="crm-action__meta">{{ lead.get_status_display }}</dd>
+        </dl>
+        <form class="crm-action__form" method="post" action="{% url 'leads:lead_status_drawer' lead.pk %}"
+              up-submit up-layer="current" up-target=".crm-action"
+              up-fail-target=".crm-action" up-history="false" up-disable>
+            {% csrf_token %}
+            {% include 'leads/drawers/fields.html' %}
+            <div class="crm-action__actions">
+                {% include 'leads/drawers/return_link.html' with label='Cancel' %}
+                <button class="crm-action__button" type="submit">Save status</button>
+            </div>
+        </form>
+    {% endif %}
+{% endblock %}

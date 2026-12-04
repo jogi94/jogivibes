@@ -13,7 +13,7 @@ from apps.leads.views import (LeadListView, LeadDetailView,
 from apps.leads.views import (WebsiteEnquiryView, WebsiteEnquiryReceivedView,
     ConfirmManualAdvanceView, PaymentRequestView,
     LeadReassignmentDrawerView, LeadOfferDrawerView, LeadTransactionsDrawerView,
-    LeadShareTripDrawerView, LeadStatusDrawerView, LeadInteractionDrawerView)
+    LeadShareTripDrawerView, LeadStatusDrawerView, LeadInteractionDrawerView, LeadInteractionHistoryDrawerView, LeadNotesDrawerView)
 from django.views.generic import TemplateView
 
 
@@ -34,6 +34,8 @@ urlpatterns = [
     path("<int:pk>/share-trip/", LeadShareTripDrawerView.as_view(), name="lead_share_trip"),
     path("<int:pk>/status-drawer/", LeadStatusDrawerView.as_view(), name="lead_status_drawer"),
     path("<int:pk>/interaction-drawer/", LeadInteractionDrawerView.as_view(), name="lead_interaction_drawer"),
+    path("<int:pk>/notes-drawer/", LeadNotesDrawerView.as_view(), name="lead_notes_drawer"),
+    path("<int:pk>/interaction-history-drawer/", LeadInteractionHistoryDrawerView.as_view(), name="lead_interaction_history"),
     path("<int:pk>/delete/", login_required(LeadDeleteView.as_view()), name="lead_delete"),
     path("<int:pk>/interactions/", login_required(LeadInteractionCreateView.as_view()), name="interaction_create"),
     # Public enquiry

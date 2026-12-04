@@ -9,6 +9,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.views.generic import ListView, DetailView, FormView, DeleteView
 from dynamic_preferences.registries import global_preferences_registry
 from apps.bookings.services.manual_advance import quote_for_payment_request
+from apps.trips.annapurna_offer import ANNAPURNA_PRICES
 from apps.trips.models import Trip
 from apps.leads.models import Lead, EnquiryLink
 from apps.leads.permissions import get_accessible_leads, get_accessible_lead
@@ -20,6 +21,7 @@ from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.views import View
 from django.views.decorators.cache import never_cache
+from django.utils import timezone
 from django.utils.decorators import method_decorator
 from apps.leads.email_verification import email_fingerprint, send_verification_email
 from apps.leads.forms import (
@@ -96,16 +98,34 @@ class WebsiteEnquiryView(FormView):
         except (ValueError, ValidationError):
             return None
 
+    def get_selected_trip(self):
+        link = self.get_attribution()
+        if link:
+            return link.trip
+        trip_id = self.request.GET.get("trip", "")
+        if not trip_id:
+            return None
+        try:
+            return Trip.objects.filter(pk=trip_id, status="published").first()
+        except (TypeError, ValueError, ValidationError):
+            return None
+
     def get_initial(self):
         initial = super().get_initial()
-        link = self.get_attribution()
-        initial["trip"] = link.trip_id if link else self.request.GET.get("trip", "")
+        selected_trip = self.get_selected_trip()
+        initial["trip"] = selected_trip.pk if selected_trip else self.request.GET.get("trip", "")
         return initial
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["lock_trip"] = self.get_selected_trip() is not None
+        return kwargs
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["departure_schedules"] = get_enquiry_departure_schedules()
         context["light_navigation"] = True
+        context["trip_locked"] = self.get_selected_trip() is not None
         context["invalid_enquiry_link"] = "ref" in self.request.GET and not self.get_attribution()
         return context
 
@@ -266,6 +286,21 @@ class LeadListView(LoginRequiredMixin, ListView):
         trip_id = self.request.GET.get("trip", "").strip()
         month = self.request.GET.get("month", "").strip()
 
+        tab = self.request.GET.get("tab")
+        if tab == "today":
+            queryset = queryset.filter(next_follow_up_date=timezone.localdate())
+        elif tab == "unassigned":
+            queryset = queryset.filter(assigned_to__isnull=True)
+
+        follow_up = self.request.GET.get("follow_up")
+        if follow_up:
+            try:
+                follow_up_date = date.fromisoformat(follow_up)
+            except ValueError:
+                pass
+            else:
+                queryset = queryset.filter(next_follow_up_date=follow_up_date)
+
         if search:
             queryset = queryset.filter(
                 Q(contact__full_name__icontains=search)
@@ -294,6 +329,14 @@ class LeadListView(LoginRequiredMixin, ListView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        today = timezone.localdate()
+        for lead in context["leads"]:
+            if lead.next_follow_up_date:
+                lead.days_until_follow_up = (lead.next_follow_up_date - today).days
+                lead.days_overdue = max(0, -lead.days_until_follow_up)
+        tab = self.request.GET.get("tab")
+        context["active_tab"] = tab if tab in ("today", "unassigned") else "all"
+        context["follow_up"] = self.request.GET.get("follow_up", "")
         context["can_manage_lead"] = is_crm_admin(self.request.user)
         context["search_query"] = self.request.GET.get("q", "")
         context["selected_status"] = self.request.GET.get("status", "")
@@ -321,6 +364,14 @@ class LeadDetailView(LoginRequiredMixin, DetailView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["can_manage_lead"] = is_crm_admin(self.request.user)
+        context["can_resend_email"] = (
+            self.request.user.is_staff
+            and bool(self.object.contact.email)
+            and not (
+                self.object.email_verified
+                and self.object.verified_email == self.object.contact.email
+            )
+        )
         context["can_manage_offer"] = (
             context["can_manage_lead"]
             and "annapurna base camp" in self.object.trip.name.casefold()
@@ -339,7 +390,6 @@ class LeadDetailView(LoginRequiredMixin, DetailView):
                     reverse("leads:payment_request", kwargs={"token": token})
                 )
         context["interactions"] = self.object.interactions.select_related("created_by").order_by("-interaction_date")
-        context["status_history"] = self.object.status_history.select_related("changed_by").order_by("-changed_at")
         context["lead_bookings"] = self.object.bookings.prefetch_related("payments").order_by("-created")
         return context
 
@@ -376,10 +426,17 @@ class LeadReassignmentDrawerView(LeadDrawerView):
 class LeadOfferDrawerView(LeadDrawerView):
     template_name = "leads/drawers/lead_offer.html"
 
+    def render_offer_form(self, request, form, status=200):
+        return render(request, self.template_name, {
+            "lead": self.lead,
+            "form": form,
+            "published_prices": ANNAPURNA_PRICES,
+        }, status=status)
+
     def get(self, request, pk):
         if not is_crm_admin(request.user):
             raise Http404
-        return render(request, self.template_name, {"lead": self.lead, "form": LeadOfferForm(lead=self.lead)})
+        return self.render_offer_form(request, LeadOfferForm(lead=self.lead))
 
     def post(self, request, pk):
         if not is_crm_admin(request.user):
@@ -387,11 +444,11 @@ class LeadOfferDrawerView(LeadDrawerView):
         form = LeadOfferForm(request.POST, lead=self.lead)
         if form.is_valid():
             try:
-                configure_lead_offer(user=request.user, lead_id=pk, **form.cleaned_data)
-                return accept_saved_drawer(render(request, self.template_name, {"lead": self.lead, "form": LeadOfferForm(lead=self.lead), "saved": True}))
+                lead = configure_lead_offer(user=request.user, lead_id=pk, **form.cleaned_data)
+                return accept_saved_drawer(render(request, self.template_name, {"lead": lead, "saved": True}))
             except ValidationError as error:
                 form.add_error(None, error)
-        return render(request, self.template_name, {"lead": self.lead, "form": form}, status=400)
+        return self.render_offer_form(request, form, status=400)
 
 
 class LeadTransactionsDrawerView(LeadDrawerView):
@@ -402,7 +459,18 @@ class LeadTransactionsDrawerView(LeadDrawerView):
 
 class LeadShareTripDrawerView(LeadDrawerView):
     def get(self, request, pk):
-        path = reverse("leads:website_enquiry") + f"?trip={self.lead.trip_id}"
+        link = EnquiryLink.objects.filter(
+            trip=self.lead.trip,
+            created_by=request.user,
+            campaign_name="",
+            reference_name="",
+        ).order_by("-created").first()
+        if link is None:
+            link = EnquiryLink.objects.create(
+                trip=self.lead.trip,
+                created_by=request.user,
+            )
+        path = reverse("leads:website_enquiry") + f"?ref={link.token}"
         return render(request, "leads/drawers/share_trip.html", {"lead": self.lead, "trip_url": request.build_absolute_uri(path)})
 
 
@@ -435,6 +503,27 @@ class LeadInteractionDrawerView(LeadDrawerView):
                 form.add_error(None, error)
         return render(request, "leads/drawers/interaction.html", {"lead": self.lead, "form": form}, status=400)
 
+
+
+class LeadNotesDrawerView(LeadDrawerView):
+    def get(self, request, pk):
+        return render(request, "leads/drawers/notes.html", {"lead": self.lead})
+
+    def post(self, request, pk):
+        notes = request.POST.get("notes", "").strip()
+        self.lead.notes = notes
+        self.lead.modified_by = request.user
+        self.lead.save(update_fields=["notes", "modified_by", "modified"])
+        return accept_saved_drawer(render(request, "leads/drawers/notes.html", {"lead": self.lead, "saved": True}))
+
+
+class LeadInteractionHistoryDrawerView(LeadDrawerView):
+    def get(self, request, pk):
+        interactions = self.lead.interactions.select_related("created_by").order_by("-interaction_date")
+        return render(request, "leads/drawers/interaction_history.html", {
+            "lead": self.lead,
+            "interactions": interactions,
+        })
 
 class LeadDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
     model = Lead
