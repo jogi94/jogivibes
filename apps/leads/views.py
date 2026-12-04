@@ -3,14 +3,14 @@ import hashlib
 import logging
 from django.conf import settings
 from django.core.cache import cache
-from django.db.models import F, Q
 from django.db import transaction
+from django.db.models import F, Q
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
-from django.views.generic import ListView, DetailView, FormView, TemplateView, DeleteView
+from django.views.generic import ListView, DetailView, FormView, DeleteView
 from dynamic_preferences.registries import global_preferences_registry
 from apps.bookings.services.manual_advance import quote_for_payment_request
 from apps.trips.models import Trip
-from apps.leads.models import Lead, Contact, EnquiryLink
+from apps.leads.models import Lead, EnquiryLink
 from apps.leads.permissions import get_accessible_leads, get_accessible_lead
 from apps.leads.selectors import get_enquiry_departure_schedules
 from django.core.exceptions import ValidationError
@@ -21,7 +21,7 @@ from django.shortcuts import get_object_or_404, render
 from django.views import View
 from django.views.decorators.cache import never_cache
 from django.utils.decorators import method_decorator
-from apps.leads.email_verification import email_fingerprint, send_verification_email, verify_email_token
+from apps.leads.email_verification import email_fingerprint, send_verification_email
 from apps.leads.forms import (
     EnquiryLinkForm,
     LeadInteractionForm,
@@ -30,21 +30,22 @@ from apps.leads.forms import (
     LeadReassignmentForm,
     LeadOfferForm,
     LeadStatusForm,
-    LeadPhoneVerificationForm,
-    EnquiryPhoneUpdateForm,
 )
 from apps.leads.services import (
-    enquiry_contact,
+    create_website_enquiry,
     record_lead_interaction,
     change_lead_status,
-    send_lead_phone_otp,
-    verify_lead_phone_otp,
     update_lead,
     configure_lead_offer,
 )
 from apps.leads.permissions import is_crm_admin
-from django.core.exceptions import ImproperlyConfigured
 from django.core import signing
+
+from apps.leads.payment_views import PaymentRequestView, ConfirmManualAdvanceView, accept_saved_drawer
+from apps.leads.verification_views import (
+    EnquiryEmailWaitingView, EnquiryEmailStatusView, EnquiryEmailConfirmView,
+    EnquiryPhoneVerificationView, EnquiryPhoneUpdateView, PublicEnquirySuccessView,
+)
 
 logger = logging.getLogger(__name__)
 WEBSITE_ENQUIRY_SESSION_KEY = "website_enquiry_lead_id"
@@ -130,24 +131,12 @@ class WebsiteEnquiryView(FormView):
             if not cache.add(key, 1, 60):
                 form.add_error(None, "Please wait a minute before sending another enquiry.")
                 return self.form_invalid(form)
-        with transaction.atomic():
-            try:
-                contact = enquiry_contact(
-                    phone_number=data["phone_number"], full_name=data["full_name"],
-                    email=data["email"], city=data["city"],
-                )
-            except ValidationError as error:
-                form.add_error(None, error)
-                return self.form_invalid(form)
-            lead = Lead.objects.create(
-                contact=contact, trip=data["trip"], group_size=data["group_size"],
-                enquiry_link=link, created_by_id=link.created_by_id if link else None,
-                assigned_to_id=link.created_by_id if link else None,
-                source="WEBSITE", preferred_schedule=data["preferred_schedule"],
-                preferred_departure_month=data["preferred_departure_month"],
-                preferred_departure_date=getattr(data["preferred_schedule"], "start_date", None) or data.get("visit_start"),
-                notes=data["message"],
-            )
+        try:
+            lead = create_website_enquiry(data=data, link=link)
+        except ValidationError as error:
+            form.add_error(None, error)
+            return self.form_invalid(form)
+        contact = lead.contact
         submitted_email = data["email"]
         fingerprint = email_fingerprint(submitted_email)
         self.request.session[WEBSITE_ENQUIRY_SESSION_KEY] = lead.pk
@@ -355,60 +344,6 @@ class LeadDetailView(LoginRequiredMixin, DetailView):
         return context
 
 
-@method_decorator(never_cache, name="dispatch")
-class PaymentRequestView(View):
-    """A short-lived shareable quote. Viewing it never confirms payment."""
-    def get(self, request, token):
-        try:
-            data = signing.loads(token, salt="leads.manual-payment", max_age=7 * 24 * 60 * 60)
-            lead = Lead.objects.select_related("trip", "preferred_schedule__capacity_pool").get(pk=data["lead"])
-            if lead.preferred_schedule_id != data["schedule"] or lead.group_size != data["group"]:
-                raise ValueError("The enquiry changed")
-        except (signing.BadSignature, Lead.DoesNotExist, KeyError, TypeError, ValueError) as error:
-            raise Http404("This payment request is unavailable.") from error
-        quote = quote_for_payment_request(lead)
-        if quote is None:
-            raise Http404("This payment request is unavailable.")
-        response = render(request, "leads/payment_request.html", {
-            "quote": quote, "schedule": lead.preferred_schedule, "qr_url": settings.PAYMENT_QR_URL,
-        })
-        response["Referrer-Policy"] = "no-referrer"
-        return response
-
-
-def accept_saved_drawer(response):
-    """Close the current Unpoly drawer after the save has succeeded."""
-    response["X-Up-Accept-Layer"] = "null"
-    return response
-
-
-class ConfirmManualAdvanceView(LoginRequiredMixin, View):
-    def get(self, request, pk):
-        lead = get_accessible_lead(request.user, pk)
-        return render(request, "leads/drawers/confirm_advance.html", {"lead": lead, "form": ManualAdvanceForm(lead=lead)})
-
-    def post(self, request, pk):
-        from apps.bookings.services.manual_advance import confirm_manual_advance
-        from apps.bookings.services.create_booking import CapacityError
-        lead = get_accessible_lead(request.user, pk)
-        form = ManualAdvanceForm(request.POST, lead=lead)
-        if form.is_valid():
-            try:
-                booking = confirm_manual_advance(user=request.user, lead_id=pk,
-                    pricing=form.cleaned_data["pricing"], amount=form.cleaned_data["amount"],
-                    transaction_id=form.cleaned_data["transaction_id"])
-                return accept_saved_drawer(render(request, "leads/drawers/confirm_advance.html", {"lead": lead, "saved": f"Payment recorded and booking #{booking.pk} confirmed."}))
-            except (ValidationError, CapacityError, ValueError) as error:
-                form.add_error(None, str(error))
-        context = {"lead": lead, "manual_advance_form": form,
-                   "interaction_form": LeadInteractionForm(),
-                   "status_form": LeadStatusForm(initial={"status": lead.status}),
-                   "interactions": lead.interactions.select_related("created_by").order_by("-interaction_date"),
-                   "status_history": lead.status_history.select_related("changed_by").order_by("-changed_at"),
-                   "lead_bookings": lead.bookings.prefetch_related("payments").order_by("-created")}
-        return render(request, "leads/drawers/confirm_advance.html", {"lead": lead, "form": form}, status=400)
-
-
 class LeadDrawerView(LoginRequiredMixin, View):
     """Unpoly drawer endpoints for staff CRM actions."""
 
@@ -552,177 +487,6 @@ class LeadInteractionCreateView(LoginRequiredMixin, FormView):
     def get_success_url(self):
         return reverse("leads:lead_detail", kwargs={"pk": self.lead.pk})
 
-
-
-@method_decorator(never_cache, name="dispatch")
-class EnquiryEmailWaitingView(LoginRequiredMixin, UserPassesTestMixin, View):
-    def test_func(self):
-        self.lead = get_object_or_404(Lead.objects.select_related("contact"), pk=self.kwargs["pk"], created_by=self.request.user)
-        return self.request.user.is_staff
-
-    def get(self, request, pk):
-        return render(request, "leads/enquiry_verify_email.html", {
-            "lead": self.lead,
-            "message": request.session.pop("lead_email_message", ""),
-        })
-
-    def post(self, request, pk):
-        if self.lead.email_verified and self.lead.verified_email == self.lead.contact.email:
-            request.session["lead_email_message"] = "This email is already verified."
-        elif not cache.add(f"lead-email-resend:{self.lead.pk}", True, 60):
-            request.session["lead_email_message"] = "Please wait a minute before sending another email."
-        else:
-            try:
-                send_verification_email(self.lead)
-                request.session["lead_email_message"] = "A new verification email was sent."
-            except Exception:
-                logger.exception("Unable to resend enquiry verification email")
-                request.session["lead_email_message"] = "The email could not be sent. Please try again."
-        return redirect("leads:enquiry_email_waiting", pk=pk)
-
-
-@method_decorator(never_cache, name="dispatch")
-class EnquiryEmailStatusView(LoginRequiredMixin, UserPassesTestMixin, View):
-    def test_func(self):
-        self.lead = get_object_or_404(Lead.objects.select_related("contact"), pk=self.kwargs["pk"], created_by=self.request.user)
-        return self.request.user.is_staff
-
-    def get(self, request, pk):
-        return JsonResponse({"verified": bool(self.lead.email_verified and self.lead.verified_email == self.lead.contact.email)})
-
-
-@method_decorator(never_cache, name="dispatch")
-class EnquiryEmailConfirmView(View):
-    def get(self, request, token):
-        response = render(request, "leads/enquiry_confirm_email.html", {"token": token})
-        response["Referrer-Policy"] = "same-origin"
-        return response
-
-    def post(self, request, token):
-        verified = verify_email_token(token)
-        if verified:
-            response = render(request, "leads/website_enquiry_received.html", {"verified": True})
-        else:
-            response = render(request, "leads/enquiry_confirm_email.html", {"result": True}, status=400)
-        response["Referrer-Policy"] = "no-referrer"
-        return response
-
-
-class EnquiryPhoneVerificationView(LoginRequiredMixin, UserPassesTestMixin, FormView):
-    template_name = "leads/enquiry_verify_phone.html"
-    form_class = LeadPhoneVerificationForm
-
-    def test_func(self):
-        self.lead = get_object_or_404(
-            Lead.objects.select_related("contact"),
-            pk=self.kwargs["pk"],
-            created_by=self.request.user,
-        )
-        return self.request.user.is_staff and not self.lead.phone_verified
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context["lead"] = self.lead
-        context["otp_message"] = self.request.session.pop("lead_otp_message", "")
-        return context
-
-    def form_valid(self, form):
-        if self.request.POST.get("action") == "resend":
-            try:
-                send_lead_phone_otp(
-                    user=self.request.user,
-                    lead=self.lead,
-                    phone_number=self.lead.contact.phone_number,
-                )
-                self.request.session["lead_otp_message"] = "A new code was sent to the enquirer’s mobile."
-            except (ValidationError, ImproperlyConfigured):
-                self.request.session["lead_otp_message"] = "We could not send a new code. Check the SMS setup and try again."
-            return redirect("leads:enquiry_verify", pk=self.lead.pk)
-
-        code = form.cleaned_data["verification_code"].strip()
-        if not code:
-            form.add_error("verification_code", "Enter the code shared by the enquirer.")
-            return self.form_invalid(form)
-        try:
-            valid = verify_lead_phone_otp(
-                user=self.request.user,
-                lead=self.lead,
-                phone_number=self.lead.contact.phone_number,
-                code=code,
-            )
-        except ValidationError as error:
-            form.add_error(None, error)
-            return self.form_invalid(form)
-        if not valid:
-            form.add_error("verification_code", "That code was not accepted. Try again or update the mobile number.")
-            return self.form_invalid(form)
-
-        self.lead.phone_verified = True
-        self.lead.verified_phone_number = self.lead.contact.phone_number
-        self.lead.modified_by = self.request.user
-        self.lead.save(update_fields=["phone_verified", "verified_phone_number", "modified_by", "modified"])
-        self.request.session["lead_enquiry_phone_verified"] = True
-        return redirect("leads:enquiry_success")
-
-
-class EnquiryPhoneUpdateView(LoginRequiredMixin, UserPassesTestMixin, FormView):
-    template_name = "leads/enquiry_edit_phone.html"
-    form_class = EnquiryPhoneUpdateForm
-
-    def test_func(self):
-        self.lead = get_object_or_404(
-            Lead.objects.select_related("contact"),
-            pk=self.kwargs["pk"],
-            created_by=self.request.user,
-        )
-        return self.request.user.is_staff and not self.lead.phone_verified
-
-    def get_initial(self):
-        return {"phone_number": self.lead.contact.phone_number}
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context["lead"] = self.lead
-        return context
-
-    def form_valid(self, form):
-        phone_number = form.cleaned_data["phone_number"]
-        if Contact.objects.filter(phone_number=phone_number).exclude(pk=self.lead.contact_id).exists():
-            form.add_error("phone_number", "This number is already linked to another contact. Please confirm the enquirer’s number.")
-            return self.form_invalid(form)
-        self.lead.contact.phone_number = phone_number
-        self.lead.contact.save()
-        try:
-            send_lead_phone_otp(
-                user=self.request.user,
-                lead=self.lead,
-                phone_number=self.lead.contact.phone_number,
-            )
-            self.request.session["lead_otp_message"] = "A new code was sent to the updated mobile number."
-        except (ValidationError, ImproperlyConfigured):
-            self.request.session["lead_otp_message"] = "The number was updated, but we could not send a code. Use Resend code to try again."
-        return redirect("leads:enquiry_verify", pk=self.lead.pk)
-
-
-class PublicEnquirySuccessView(TemplateView):
-    template_name = "leads/enquiry_success.html"
-
-    def dispatch(self, request, *args, **kwargs):
-
-        self.phone_verified = request.session.pop(
-            "lead_enquiry_phone_verified", False
-        )
-        if not self.phone_verified:
-            raise Http404("Enquiry success page not found.")
-        return super().dispatch(request, *args, **kwargs)
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context["light_navigation"] = True
-        context["phone_verified"] = self.request.session.pop(
-            "lead_enquiry_phone_verified", False
-        )
-        return context
 
 
 class LeadStatusUpdateView(LoginRequiredMixin, FormView):

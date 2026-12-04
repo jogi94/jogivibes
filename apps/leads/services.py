@@ -477,3 +477,22 @@ def enquiry_contact(*, full_name, phone_number, email, city):
     ):
         raise ValidationError({"phone_number": "This phone number is already linked to a contact."})
     return contact
+
+
+def create_website_enquiry(*, data, link):
+    """Create a public enquiry and resolve its contact as one transaction."""
+    with transaction.atomic():
+        contact = enquiry_contact(
+            phone_number=data["phone_number"], full_name=data["full_name"],
+            email=data["email"], city=data["city"],
+        )
+        lead = Lead.objects.create(
+            contact=contact, trip=data["trip"], group_size=data["group_size"],
+            enquiry_link=link, created_by_id=link.created_by_id if link else None,
+            assigned_to_id=link.created_by_id if link else None,
+            source="WEBSITE", preferred_schedule=data["preferred_schedule"],
+            preferred_departure_month=data["preferred_departure_month"],
+            preferred_departure_date=getattr(data["preferred_schedule"], "start_date", None) or data.get("visit_start"),
+            notes=data["message"],
+        )
+    return lead

@@ -1,4 +1,3 @@
-from contextlib import nullcontext
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -25,28 +24,22 @@ class WebsiteEnquiryViewTests(SimpleTestCase):
         }
 
     @patch("apps.leads.views.send_verification_email")
-    @patch("apps.leads.views.Lead.objects.create")
-    @patch("apps.leads.views.enquiry_contact")
-    @patch("apps.leads.views.transaction.atomic", return_value=nullcontext())
-    def test_existing_contact_is_not_overwritten_or_emailed_when_address_differs(self, atomic, lookup, create, send):
+    @patch("apps.leads.views.create_website_enquiry")
+    def test_existing_contact_is_not_overwritten_or_emailed_when_address_differs(self, lookup, send):
         lookup.side_effect = ValidationError({"phone_number": "This phone number is already linked to a contact."})
         with patch.object(self.view, "form_invalid") as invalid:
             self.view.form_valid(self.form)
             invalid.assert_called_once_with(self.form)
-        create.assert_not_called()
         send.assert_not_called()
 
     @patch("apps.leads.views.send_verification_email")
-    @patch("apps.leads.views.Lead.objects.create")
-    @patch("apps.leads.views.enquiry_contact")
-    @patch("apps.leads.views.transaction.atomic", return_value=nullcontext())
-    def test_new_contact_starts_unverified_and_receives_verification(self, atomic, lookup, create, send):
-        lookup.return_value = SimpleNamespace(email="visitor@example.com")
+    @patch("apps.leads.views.create_website_enquiry")
+    def test_new_contact_starts_unverified_and_receives_verification(self, lookup, send):
+        lookup.return_value = SimpleNamespace(pk=1, contact=SimpleNamespace(email="visitor@example.com"))
         self.assertEqual(self.view.form_valid(self.form).status_code, 302)
-        self.assertNotIn("email_verified", create.call_args.kwargs)
-        send.assert_called_once_with(create.return_value)
+        send.assert_called_once_with(lookup.return_value)
 
-    @patch("apps.leads.views.enquiry_contact")
+    @patch("apps.leads.views.create_website_enquiry")
     def test_honeypot_does_not_create_a_contact(self, lookup):
         self.form.cleaned_data["website"] = "spam"
         self.assertEqual(self.view.form_valid(self.form).status_code, 302)

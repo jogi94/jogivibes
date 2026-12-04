@@ -2,15 +2,16 @@
 {% get_menu "DASHBOARD_MENU" as dashboard_navigation %}
 <aside id="dashboard-sidebar" class="dashboard-sidebar">
     <nav aria-label="Dashboard navigation">
-        <p class="dashboard-sidebar-heading">
-            Workspace
-        </p>
         <ul class="dashboard-nav-list">
             {% for item in dashboard_navigation %}
             <li>
-                <a href="{{ item.href }}" class="dashboard-nav-link{% if item.href == request.path %} active{% endif %}">
-                    <i class="{{ item.icon }}"></i>
-                    <span>{{ item.label }}</span>
+                <a href="{{ item.href }}"
+                   class="dashboard-nav-link{% if item.href == request.path %} active{% endif %}"
+                   aria-label="{{ item.label }}"
+                   title="{{ item.label }}"
+                   {% if item.href == request.path %}aria-current="page"{% endif %}>
+                    <i class="{{ item.icon }}" aria-hidden="true"></i>
+                    <span class="dashboard-nav-label">{{ item.label }}</span>
                 </a>
             </li>
             {% endfor %}
