@@ -3,7 +3,8 @@ import mimetypes
 from django.http import FileResponse, Http404
 from django.views.decorators.http import require_safe
 
-from apps.trips.models import TripCategory, TripImage
+from apps.trips.models.trip import TripCategory
+from apps.trips.models.trip_image import TripImage
 
 
 @require_safe
