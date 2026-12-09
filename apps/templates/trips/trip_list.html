@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}{% if page == 'search' %}Search{% elif page == 'events' %}Events{% elif page == 'seasonal' %}Seasonal trips{% else %}Trips{% endif %}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{% static 'core/css/trip_list.css' %}?v=1">{% endblock %}
 {% block content %}
 <section class="catalog">
   <header class="catalog-head">
@@ -28,11 +29,39 @@
   {% if perms.trips.add_trip and page != 'events' %}<a class="field-button field-button--secondary" href="{% url 'trips:trip_create' %}">+ Create trip</a>{% endif %}
   </div>
   {% if trips %}
-  <div class="catalog-grid">{% for trip in trips %}
-    <article><a class="catalog-card" href="{{ trip.get_absolute_url }}">
-    {% if trip.cover_images %}<img src="{{ trip.cover_images.0.image.url }}" alt="" loading="lazy">{% else %}{% include "components/trip_art.html" %}{% endif %}
-    <div><p class="overline">{% if trip.is_event %}Event{% else %}{{ trip.category.name|default:"Trip" }}{% endif %}</p><h3>{{ trip.name }}</h3><p>{{ trip.destination.name }} · {{ trip.duration_days }} days</p></div></a>
-    {% if user.is_staff %}<a class="field-link" href="{{ trip.get_update_url }}">Edit</a>{% if perms.trips.delete_trip %} · <a href="{{ trip.get_delete_url }}">Delete</a>{% endif %}{% endif %}</article>
+  <div class="catalog-grid trip-listing-grid">{% for trip in trips %}
+    <article class="trip-listing-card">
+      <div class="trip-listing-card__media" data-trip-gallery>
+        <a class="trip-listing-card__image-link" href="{{ trip.get_absolute_url }}" aria-label="View {{ trip.name }}">
+          {% if trip.cover_images %}
+            {% for photo in trip.cover_images %}<img class="trip-listing-card__image{% if forloop.first %} is-active{% endif %}" src="{{ photo.image.url }}" alt="" loading="lazy">{% endfor %}
+          {% else %}
+            <img class="trip-listing-card__image is-active" src="{% if 'haridwar' in trip.slug %}{% static 'core/art/river.webp' %}{% elif 'yatra' in trip.slug %}{% static 'core/art/pilgrim.webp' %}{% else %}{% static 'core/art/valley.webp' %}{% endif %}" alt="" loading="lazy">
+          {% endif %}
+        </a>
+        <button type="button" class="trip-listing-card__favorite" data-wishlist-trip="{{ trip.slug }}" data-trip-name="{{ trip.name }}" aria-label="Add {{ trip.name }} to wishlist" aria-pressed="false"><i class="ti ti-heart" aria-hidden="true"></i></button>
+        {% if trip.cover_images|length > 1 %}
+          <div class="trip-listing-card__dots" aria-label="Trip photos">
+            {% for photo in trip.cover_images %}<button type="button" data-gallery-slide="{{ forloop.counter0 }}" aria-label="Show photo {{ forloop.counter }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}"></button>{% endfor %}
+          </div>
+        {% endif %}
+      </div>
+      <div class="trip-listing-card__body">
+        <a class="trip-listing-card__text-link" href="{{ trip.get_absolute_url }}">
+          <p class="trip-listing-card__location"><i class="ti ti-world" aria-hidden="true"></i>{{ trip.destination.name }}</p>
+          <h3>{{ trip.name }}</h3>
+        </a>
+        <div class="trip-listing-card__meta">
+          <span><i class="ti ti-clock" aria-hidden="true"></i>{{ trip.duration_days }} days</span>
+          {% if trip.difficulty %}<span><i class="ti ti-mountain" aria-hidden="true"></i>{{ trip.get_difficulty_display }}</span>{% endif %}
+        </div>
+        <div class="trip-listing-card__price">
+          {% if trip.card_price %}<p><small>From</small> <strong>{% if trip.card_currency == 'INR' %}₹{% elif trip.card_currency == 'USD' %}${% else %}{{ trip.card_currency }} {% endif %}{{ trip.card_price|floatformat:0 }}</strong> <span>/ person</span></p>
+          {% else %}<p><small>Pricing</small> <strong>On request</strong></p>{% endif %}
+        </div>
+      </div>
+      {% if user.is_staff %}<div class="trip-listing-card__admin"><a class="field-link" href="{{ trip.get_update_url }}">Edit</a>{% if perms.trips.delete_trip %}<span>·</span><a href="{{ trip.get_delete_url }}">Delete</a>{% endif %}</div>{% endif %}
+    </article>
   {% endfor %}</div>{% endif %}
   {% if posts %}<h2>Field journal <small>({{ posts|length }})</small></h2><div class="field-grid">{% for slug,post in posts.items %}<article><h3><a href="{% url 'journal_post' slug %}">{{ post.title }}</a></h3><p>{{ post.summary }}</p></article>{% endfor %}</div>{% endif %}
   {% if not trips and not posts %}<p>Try a broader search or <a href="{{ request.path }}">clear your filters</a>.</p>{% endif %}
@@ -40,4 +69,4 @@
 </section>
 {% endblock %}
 
-{% block scripts %}<script src="{% static 'core/js/catalog-filter.js' %}" defer></script>{% endblock %}
+{% block scripts %}<script src="{% static 'core/js/catalog-filter.js' %}" defer></script><script src="{% static 'core/js/trip-detail-actions.js' %}?v=5" defer></script><script src="{% static 'core/js/trip-list-cards.js' %}?v=1" defer></script>{% endblock %}

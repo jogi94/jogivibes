@@ -9,11 +9,14 @@ from django.views.generic import (
     UpdateView,
     DeleteView,
 )
-from django.db.models import Prefetch, Q
+from django.db.models import Max, Prefetch, Q
+from django.utils import timezone
 from apps.core.journal import POSTS
-from apps.trips.enums import Season
+from apps.bookings.enums import TripScheduleStatus
+from apps.trips.enums import PricingType, Season
 from apps.trips.selectors import get_trip_categories
-from apps.trips.models import Trip
+from apps.trips.forms import TripForm
+from apps.trips.models import Pricing, Trip
 from apps.trips.enums import TripStatus
 from apps.trips.models.trip_image import TripImage
 from apps.core.mixins import PermissionRequiredMixin
@@ -66,8 +69,48 @@ class TripListView(ListView):
             posts = {slug: post for slug, post in POSTS.items() if query in " ".join(
                 [post["title"], post["summary"], *post["paragraphs"]]
             ).casefold()}
-        return {**context, "light_navigation": True, "page": self.page, "posts": posts,
-                "seasons": Season.choices, "categories": get_trip_categories()}
+        trips = list(context.get("trips", []))
+        trip_ids = [trip.pk for trip in trips]
+        now = timezone.now()
+        offers = Pricing.objects.filter(
+            schedule_package__trip_schedule__trip_id__in=trip_ids,
+            schedule_package__trip_schedule__status__in=(
+                TripScheduleStatus.PUBLISHED, TripScheduleStatus.ACTIVE,
+            ),
+            schedule_package__trip_schedule__start_date__gte=timezone.localdate(),
+            schedule_package__is_available=True,
+            schedule_package__retired_at__isnull=True,
+            schedule_package__package__is_active=True,
+            schedule_package__package__retired_at__isnull=True,
+            pricing_type=PricingType.STANDARD,
+            is_active=True,
+            retired_at__isnull=True,
+            effective_from__lte=now,
+        ).filter(Q(effective_until__isnull=True) | Q(effective_until__gt=now)).values(
+            "schedule_package__trip_schedule__trip_id",
+            "amount",
+            "currency",
+        )
+        offers_by_trip = {}
+        for offer in offers:
+            offers_by_trip.setdefault(offer["schedule_package__trip_schedule__trip_id"], []).append(offer)
+        for trip in trips:
+            trip_offers = offers_by_trip.get(trip.pk, [])
+            inr_offers = [offer for offer in trip_offers if offer["currency"] == "INR"]
+            currencies = {offer["currency"] for offer in trip_offers}
+            comparable_offers = inr_offers or (trip_offers if len(currencies) == 1 else [])
+            if comparable_offers:
+                lowest_offer = min(comparable_offers, key=lambda offer: offer["amount"])
+                trip.card_price = lowest_offer["amount"]
+                trip.card_currency = lowest_offer["currency"]
+            elif "annapurna base camp" in trip.name.casefold():
+                from apps.trips.annapurna_offer import annapurna_quote
+                trip.card_price = annapurna_quote("Pokhara")["unit_price"]
+                trip.card_currency = "INR"
+        context["trips"] = trips
+        context.update({"light_navigation": True, "page": self.page, "posts": posts,
+                        "seasons": Season.choices, "categories": get_trip_categories()})
+        return context
 
 
 class TripDetailView(SingleObjectMixin, WebsiteEnquiryView):
@@ -104,6 +147,91 @@ class TripDetailView(SingleObjectMixin, WebsiteEnquiryView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         itinerary = getattr(self.object, "itinerary", None)
+        if not self.object.is_event:
+            context["departure_points"] = sorted({
+                schedule["joining_point"] for schedule in context["departure_schedules"]
+                if schedule["trip_id"] == self.object.pk and schedule["joining_point"]
+            })
+            trip_departures = [
+                schedule for schedule in context["departure_schedules"]
+                if schedule["trip_id"] == self.object.pk and schedule["joining_point"]
+            ]
+            if self.object.slug == "annapurna-base-camp":
+                departure_order = {"pokhara": 0, "delhi": 1, "gorakhpur": 2}
+                trip_departures = [
+                    schedule for schedule in trip_departures
+                    if schedule["joining_point"].strip().casefold() in departure_order
+                ]
+                trip_departures.sort(key=lambda schedule: (
+                    departure_order[schedule["joining_point"].strip().casefold()],
+                    schedule["date"],
+                ))
+            context["trip_departures"] = trip_departures
+            context["public_route_days"] = [
+                {key: str(day.get(key, "")).replace("{city}", "your departure city").replace("{date}", "your travel date")
+                 for key in ("title", "description")}
+                for day in (itinerary.published_days if itinerary else [])
+            ]
+            packages = self.object.packages.filter(
+                is_active=True, retired_at__isnull=True
+            ).prefetch_related("items")
+            context["detail_packages"] = [
+                {"name": package.name, "description": package.description,
+                 "included": [item for item in package.items.all() if item.is_included],
+                 "excluded": [item for item in package.items.all() if not item.is_included]}
+                for package in packages if package.items.all()
+            ]
+            related_trips = list(Trip.objects.filter(
+                status=TripStatus.PUBLISHED, is_event=False
+            ).exclude(pk=self.object.pk).select_related("destination", "category").prefetch_related(
+                Prefetch("images", queryset=TripImage.objects.exclude(image="").order_by(
+                    "-is_cover", "sort_order", "id"), to_attr="cover_images")
+            )[:3])
+            related_ids = [related.pk for related in related_trips]
+            now = timezone.now()
+            offers = Pricing.objects.filter(
+                schedule_package__trip_schedule__trip_id__in=related_ids,
+                schedule_package__trip_schedule__status__in=(
+                    TripScheduleStatus.PUBLISHED, TripScheduleStatus.ACTIVE,
+                ),
+                schedule_package__trip_schedule__start_date__gte=timezone.localdate(),
+                schedule_package__is_available=True,
+                schedule_package__retired_at__isnull=True,
+                schedule_package__package__is_active=True,
+                schedule_package__package__retired_at__isnull=True,
+                pricing_type=PricingType.STANDARD,
+                is_active=True,
+                retired_at__isnull=True,
+                effective_from__lte=now,
+            ).filter(Q(effective_until__isnull=True) | Q(effective_until__gt=now)).values(
+                "schedule_package__trip_schedule__trip_id",
+                "schedule_package__trip_schedule__joining_point",
+                "amount",
+                "currency",
+            )
+            offers_by_trip = {}
+            for offer in offers:
+                offers_by_trip.setdefault(offer["schedule_package__trip_schedule__trip_id"], []).append(offer)
+            for related in related_trips:
+                related.next_departure = next((
+                    schedule for schedule in context["departure_schedules"]
+                    if schedule["trip_id"] == related.pk
+                ), None)
+                trip_offers = offers_by_trip.get(related.pk, [])
+                inr_offers = [offer for offer in trip_offers if offer["currency"] == "INR"]
+                currencies = {offer["currency"] for offer in trip_offers}
+                comparable_offers = inr_offers or (trip_offers if len(currencies) == 1 else [])
+                if comparable_offers:
+                    lowest_offer = min(comparable_offers, key=lambda offer: offer["amount"])
+                    related.card_price = lowest_offer["amount"]
+                    related.card_currency = lowest_offer["currency"]
+                    related.card_price_point = lowest_offer["schedule_package__trip_schedule__joining_point"]
+                elif "annapurna base camp" in related.name.casefold():
+                    from apps.trips.annapurna_offer import annapurna_quote
+                    related.card_price = annapurna_quote("Pokhara")["unit_price"]
+                    related.card_currency = "INR"
+                    related.card_price_point = "Pokhara"
+            context["related_trips"] = related_trips
         context["has_downloadable_itinerary"] = bool(
             itinerary and (itinerary.itinerary_pdf or itinerary.published_days)
         )
@@ -116,6 +244,7 @@ class TripDetailView(SingleObjectMixin, WebsiteEnquiryView):
         if "annapurna base camp" in self.object.name.casefold():
             from apps.trips.annapurna_offer import ANNAPURNA_PRICES, annapurna_quote
             context["annapurna_prices"] = [annapurna_quote(city) for city in ANNAPURNA_PRICES]
+            context["pokhara_price"] = annapurna_quote("Pokhara")["unit_price"]
         return context
 
     def get_queryset(self):
@@ -148,32 +277,51 @@ class TripEditorMixin(PermissionRequiredMixin):
             return reverse_lazy("trips:itinerary_edit", kwargs={"slug": self.object.slug})
         return reverse_lazy("dashboard")
 
+    def save_uploaded_images(self, trip):
+        uploaded_images = self.request.FILES.getlist("images")
+        if not uploaded_images:
+            return
+
+        max_order = trip.images.aggregate(max_order=Max("sort_order"))["max_order"]
+        next_order = max_order + 1 if max_order is not None else 0
+        has_cover = trip.images.filter(is_cover=True).exists()
+        for index, image in enumerate(uploaded_images):
+            TripImage.objects.create(
+                trip=trip,
+                image=image,
+                sort_order=next_order + index,
+                is_cover=not has_cover and index == 0,
+            )
+
 
 class TripCreateView(TripEditorMixin, CreateView):
     required_permission = "trips.add_trip"
     model = Trip
-    fields = (
-        "name", "slug", "category", "status", "description", "destination",
-        "difficulty", "seasons", "duration_days", "max_altitude_m",
-    )
+    form_class = TripForm
     template_name = "trips/trip_form.html"
     success_url = reverse_lazy("trips:list")
     event_type = False
 
     def form_valid(self, form):
         form.instance.is_event = self.event_type
-        return super().form_valid(form)
+        response = super().form_valid(form)
+        self.save_uploaded_images(self.object)
+        return response
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["is_event_form"] = self.event_type
+        context["existing_images"] = (
+            self.object.images.exclude(image="").order_by("-is_cover", "sort_order", "id")
+            if self.object and self.object.pk else []
+        )
         return context
 
 
 class TripUpdateView(TripEditorMixin, UpdateView):
     required_permission = "trips.change_trip"
     model = Trip
-    fields = TripCreateView.fields
+    form_class = TripForm
     template_name = "trips/trip_form.html"
     slug_field = "slug"
     slug_url_kwarg = "slug"
@@ -183,9 +331,17 @@ class TripUpdateView(TripEditorMixin, UpdateView):
     def get_queryset(self):
         return super().get_queryset().filter(is_event=self.event_type)
 
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        self.save_uploaded_images(self.object)
+        return response
+
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["is_event_form"] = self.event_type
+        context["existing_images"] = self.object.images.exclude(image="").order_by(
+            "-is_cover", "sort_order", "id"
+        )
         return context
 
 

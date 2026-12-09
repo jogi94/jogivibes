@@ -1,6 +1,6 @@
 {% extends "trips/editor_base.html" %}
 {% load static %}
-{% block styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'core/css/trip-form.css' %}">{% endblock %}
+{% block styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'core/css/trip-form.css' %}?v=3">{% endblock %}
 {% block editor %}
 <div class="trip-form-page">
     <nav class="trip-form-breadcrumbs" aria-label="Breadcrumb">
@@ -69,6 +69,30 @@
             </div>
         </section>
 
+        <section class="trip-form-section" aria-labelledby="trip-images-heading">
+            <div class="trip-form-section-intro">
+                <span class="trip-form-section-icon" aria-hidden="true">▧</span>
+                <div><h2 id="trip-images-heading">Trip images</h2><p>Add several photos to this {% if is_event_form %}event{% else %}trip{% endif %} at once.</p></div>
+            </div>
+            <div class="trip-form-section-fields">
+                <div class="trip-form-field">
+                    <label for="{{ form.images.id_for_label }}">Upload images</label>
+                    {{ form.images }}{{ form.images.errors }}
+                    {% if form.images.help_text %}<small>{{ form.images.help_text }}</small>{% endif %}
+                </div>
+                {% if existing_images %}
+                <div class="trip-form-existing-images" aria-label="Current trip images">
+                    {% for trip_image in existing_images %}
+                    <figure>
+                        <img src="{{ trip_image.image.url }}" alt="{{ trip_image.caption|default:object.name }}">
+                        <figcaption>{% if trip_image.is_cover %}Cover image{% else %}Image {{ forloop.counter }}{% endif %}</figcaption>
+                    </figure>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+        </section>
+
         <section class="trip-form-section" aria-labelledby="trip-route-heading">
             <div class="trip-form-section-intro">
                 <span class="trip-form-section-icon" aria-hidden="true">⌁</span>
@@ -83,10 +107,10 @@
                     <label for="{{ form.difficulty.id_for_label }}">Difficulty</label>
                     {{ form.difficulty }}{{ form.difficulty.errors }}{% if form.difficulty.help_text %}<small>{{ form.difficulty.help_text }}</small>{% endif %}
                 </div>
-                <div class="trip-form-field trip-form-field-wide trip-form-seasons">
-                    <label for="{{ form.seasons.id_for_label }}">Seasons</label>
+                <fieldset class="trip-form-field trip-form-field-wide trip-form-seasons">
+                    <legend>Seasons</legend>
                     {{ form.seasons }}{{ form.seasons.errors }}{% if form.seasons.help_text %}<small>{{ form.seasons.help_text }}</small>{% else %}<small>Best seasons for this {% if is_event_form %}event{% else %}trip{% endif %}.</small>{% endif %}
-                </div>
+                </fieldset>
                 <div class="trip-form-field">
                     <label for="{{ form.duration_days.id_for_label }}">Duration days <span aria-hidden="true">*</span></label>
                     {{ form.duration_days }}{{ form.duration_days.errors }}{% if form.duration_days.help_text %}<small>{{ form.duration_days.help_text }}</small>{% endif %}
