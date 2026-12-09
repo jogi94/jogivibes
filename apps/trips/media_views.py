@@ -1,10 +1,13 @@
 import mimetypes
+import logging
 
 from django.http import FileResponse, Http404
 from django.views.decorators.http import require_safe
 
 from apps.trips.models.trip import TripCategory
 from apps.trips.models.trip_image import TripImage
+
+logger = logging.getLogger(__name__)
 
 
 @require_safe
@@ -19,12 +22,14 @@ def trip_media(request, path):
     else:
         category = TripCategory.objects.filter(image=path).only("image").first()
         if not category:
+            logger.warning("Public media record not found for %s", path)
             raise Http404
         image = category.image
 
     try:
         image.open("rb")
     except (FileNotFoundError, OSError, ValueError):
+        logger.exception("Unable to open public media file %s", path)
         raise Http404
 
     response = FileResponse(
