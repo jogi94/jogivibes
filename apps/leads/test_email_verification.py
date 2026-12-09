@@ -101,23 +101,24 @@ class EmailVerificationTests(TestCase):
         contact.save()
         self.assertEqual(Client().post(new_path).status_code, 400)
 
-    def test_repeat_enquiry_keeps_existing_verified_lead(self):
+    def test_repeat_enquiry_creates_a_new_unverified_lead_without_changing_verified_lead(self):
         self.client.post(reverse("leads:website_enquiry"), self.data)
         path = mail.outbox[-1].body.split("https://staging.example.com", 1)[1].split()[0]
         self.assertEqual(Client().post(path).status_code, 200)
         cache.clear()
         response = self.client.post(reverse("leads:website_enquiry"), self.data)
-        self.assertContains(response, "An enquiry already exists")
-        self.assertEqual(len(mail.outbox), 1)
-        self.assertEqual(Lead.objects.count(), 1)
-        self.assertTrue(Lead.objects.get().email_verified)
+        self.assertRedirects(response, reverse("leads:website_enquiry_success"))
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(Lead.objects.count(), 2)
+        self.assertEqual(Lead.objects.order_by("created", "pk").first().email_verified, True)
+        self.assertEqual(Lead.objects.order_by("created", "pk").last().email_verified, False)
 
     def test_same_phone_with_different_email_keeps_original_contact(self):
         self.client.post(reverse("leads:website_enquiry"), self.data)
         self.data["email"] = "new@example.com"
         cache.clear()
         response = self.client.post(reverse("leads:website_enquiry"), self.data)
-        self.assertContains(response, "An enquiry already exists")
+        self.assertContains(response, "Please contact our team to continue.")
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(Lead.objects.count(), 1)
         self.assertEqual(Lead.objects.get().contact.email, "asha@example.com")

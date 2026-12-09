@@ -80,7 +80,7 @@ class EnquiryLinkTests(TestCase):
         self.assertEqual(len(mail.outbox), 3)
         self.assertEqual(mail.outbox[-1].to, [self.data["email"]])
 
-    def test_duplicate_from_another_referral_preserves_original_credit(self):
+    def test_repeat_enquiry_from_another_referral_keeps_both_credits(self):
         other_staff = CustomUser.objects.create_user("9876500022", is_staff=True, username="second-staff")
         first_link = EnquiryLink.objects.create(trip=self.trip, created_by=self.staff, reference_name="Guide A")
         second_link = EnquiryLink.objects.create(trip=self.trip, created_by=other_staff, reference_name="Guide B")
@@ -90,14 +90,15 @@ class EnquiryLinkTests(TestCase):
         self.assertRedirects(first.post(f"{url}?ref={first_link.token}", self.data),
                              reverse("leads:website_enquiry_success"))
         response = second.post(f"{url}?ref={second_link.token}", self.data)
-        self.assertEqual(response.status_code, 200)
-        errors = response.context["form"].errors
-        self.assertIn("email", errors)
-        self.assertIn("phone_number", errors)
-        lead = Lead.objects.get()
-        self.assertEqual(lead.enquiry_link, first_link)
-        self.assertEqual(lead.created_by, self.staff)
-        self.assertEqual(len(mail.outbox), 1)
+        self.assertRedirects(response, reverse("leads:website_enquiry_success"))
+        leads = list(Lead.objects.order_by("created", "pk"))
+        self.assertEqual(len(leads), 2)
+        self.assertEqual(leads[0].contact_id, leads[1].contact_id)
+        self.assertEqual(leads[0].enquiry_link, first_link)
+        self.assertEqual(leads[0].created_by, self.staff)
+        self.assertEqual(leads[1].enquiry_link, second_link)
+        self.assertEqual(leads[1].created_by, other_staff)
+        self.assertEqual(len(mail.outbox), 2)
 
     def test_direct_link_leaves_attribution_blank_even_for_staff(self):
         self.client.force_login(self.staff)

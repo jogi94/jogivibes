@@ -451,32 +451,31 @@ def verify_lead_phone_otp(*, user, lead, phone_number, code):
 
 
 def enquiry_contact(*, full_name, phone_number, email, city):
-    """Resolve the traveller inside the caller's lead-creation transaction."""
+    """Reuse an exact contact match; reject partial identity matches safely."""
     # Serialize enquiry creation so concurrent submissions cannot both
     # pass the phone/email duplicate check.
     if connection.vendor == "postgresql":
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_advisory_xact_lock(%s)", [70625102])
-    existing = Contact.objects.filter(leads__isnull=False)
-    errors = {}
-    if existing.filter(phone_number=phone_number).exists():
-        errors["phone_number"] = "An enquiry already exists for this phone number."
-    if existing.filter(email__iexact=email).exists():
-        errors["email"] = "An enquiry already exists for this email address."
-    elif Contact.objects.filter(email__iexact=email).exclude(phone_number=phone_number).exists():
-        errors["email"] = "This email address is already linked to a contact."
-    if errors:
-        raise ValidationError(errors)
-    contact, created = Contact.objects.get_or_create(
+    phone_contact = Contact.objects.filter(phone_number=phone_number).first()
+    matching_email_contacts = Contact.objects.filter(email__iexact=email).exclude(email="")
+    if matching_email_contacts.count() > 1:
+        raise ValidationError(
+            "We couldn't safely match these contact details. Please contact our team to continue."
+        )
+    email_contact = matching_email_contacts.first()
+    if phone_contact and email_contact and phone_contact.pk == email_contact.pk:
+        return phone_contact
+    if phone_contact or email_contact:
+        raise ValidationError(
+            "We couldn't safely match these contact details. Please contact our team to continue."
+        )
+    return Contact.objects.create(
+        full_name=full_name,
         phone_number=phone_number,
-        defaults={"full_name": full_name, "email": email, "city": city},
+        email=email,
+        city=city,
     )
-    if not created and (
-        " ".join(contact.full_name.casefold().split()) != " ".join(full_name.casefold().split())
-        or contact.email.casefold() != email.casefold()
-    ):
-        raise ValidationError({"phone_number": "This phone number is already linked to a contact."})
-    return contact
 
 
 def create_website_enquiry(*, data, link):

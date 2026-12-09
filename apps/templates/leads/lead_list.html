@@ -64,25 +64,25 @@
                 </tr>
             </thead>
             <tbody>
-                {% for lead in leads %}
+                {% for contact in contact_groups %}
+                    <tr class="lead-contact-group-row">
+                        <th colspan="7" scope="rowgroup">
+                            <strong>{{ contact.full_name }}</strong>
+                            <small>{{ contact.phone_number }}{% if contact.email %} · {{ contact.email }}{% endif %}</small>
+                            <span>{{ contact.visible_leads|length }} trip enquir{{ contact.visible_leads|length|pluralize:"y,ies" }} shown</span>
+                        </th>
+                    </tr>
+                    {% for lead in contact.visible_leads %}
                     <tr>
-                        <td>
-                            <strong>
-                                <a href="{% url 'leads:lead_detail' lead.pk %}"
-                                   up-on-dismissed="up.reload('.lead-page')">
-                                {{ lead.contact.full_name }}
-                                </a>
-                            </strong>
-                            <small>{{ lead.contact.phone_number }}</small>
-                            <small>{{ lead.contact.email }}</small>
-                        </td>
+                        <td><a href="{% url 'leads:lead_detail' lead.pk %}"
+                               up-on-dismissed="up.reload('.lead-page')">View enquiry</a></td>
                         <td><strong>{{ lead.trip.name }}</strong><small>{{ lead.get_source_display }}</small></td>
                         <td><span class="lead-badge status-{{ lead.status|lower }}">{{ lead.get_status_display }}</span></td>
                         <td>{{ lead.get_interest_level_display }}</td>
                         <td>{{ lead.assigned_to|default:"Unassigned" }}</td>
                         <td>{% if lead.days_overdue %}<span class="overdue" title="{{ lead.next_follow_up_date }}">{{ lead.days_overdue }} day{{ lead.days_overdue|pluralize }} overdue</span>{% elif lead.days_until_follow_up == 0 %}<strong class="due-today">Today</strong>{% else %}{{ lead.next_follow_up_date|date:"j M Y"|default:"—" }}{% endif %}</td>
                         <td>
-                            <button class="lead-more" type="button" aria-label="Actions for {{ lead.contact.full_name }}" popovertarget="actions-{{ lead.pk }}" style="anchor-name: --lead-{{ lead.pk }}">•••</button>
+                            <button class="lead-more" type="button" aria-label="Actions for {{ contact.full_name }}: {{ lead.trip.name }}" popovertarget="actions-{{ lead.pk }}" style="anchor-name: --lead-{{ lead.pk }}">•••</button>
                             <div class="lead-action-menu" id="actions-{{ lead.pk }}" popover style="position-anchor: --lead-{{ lead.pk }}">
                             <a href="{% url 'leads:lead_transactions' lead.pk %}" up-layer="new" up-mode="drawer"
                                up-position="right" up-size="large" up-target=".crm-action" up-class="crm-action-layer"
@@ -101,6 +101,7 @@
                             </div>
                         </td>
                     </tr>
+                    {% endfor %}
                 {% empty %}
                     <tr><td colspan="7">No leads found.</td></tr>
                 {% endfor %}

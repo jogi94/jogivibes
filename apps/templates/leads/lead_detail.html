@@ -155,6 +155,26 @@
             </dl>
         </section>
 
+        {% if other_leads %}
+        <section class="lead-detail-card contact-enquiries-card">
+            <div class="lead-card-heading">
+                <span class="lead-section-icon"><i class="ti ti-users" aria-hidden="true"></i></span>
+                <div><h2>Other trip enquiries</h2><p>Other enquiries from this contact</p></div>
+            </div>
+            <ul class="contact-enquiries-list">
+                {% for other_lead in other_leads %}
+                <li>
+                    <a href="{% url 'leads:lead_detail' other_lead.pk %}">
+                        <strong>{{ other_lead.trip.name }}</strong>
+                        <span class="lead-badge status-{{ other_lead.status|lower }}">{{ other_lead.get_status_display }}</span>
+                    </a>
+                    <small>Enquiry #{{ other_lead.pk }} · {{ other_lead.created|date:"j M Y" }}</small>
+                </li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% endif %}
+
         </div>
         <aside class="lead-detail-aside" aria-label="Lead actions and follow-up">
         <section class="lead-detail-card lead-followup-card">

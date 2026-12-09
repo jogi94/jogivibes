@@ -108,7 +108,7 @@ class WebsiteEnquiryTests(TestCase):
         )
         receipt_url = reverse("leads:website_enquiry_success")
         response = self.client.post(reverse("leads:website_enquiry"), self.data)
-        self.assertIn("phone_number", response.context["form"].errors)
+        self.assertIn("__all__", response.context["form"].errors)
         self.assertNotContains(response, "other@example.com")
         self.assertFalse(Lead.objects.exists())
         self.assertRedirects(self.client.post(receipt_url), reverse("leads:website_enquiry"))
@@ -123,7 +123,38 @@ class WebsiteEnquiryTests(TestCase):
 
         self.assertContains(Client().post(confirmation_url), "Email verified</h1>")
 
-    def test_existing_lead_blocks_a_new_name_with_the_same_phone_or_email(self):
+    def test_exact_phone_and_email_match_reuses_contact_and_creates_another_lead(self):
+        other_trip = Trip.objects.create(
+            name="Manali Trek", slug="manali-trek", status=TripStatus.PUBLISHED,
+            destination=self.trip.destination, duration_days=4,
+        )
+        start = timezone.localdate() + timedelta(days=45)
+        other_schedule = TripSchedule.objects.create(
+            trip=other_trip, joining_point="Delhi", start_date=start,
+            end_date=start + timedelta(days=4), status=TripScheduleStatus.PUBLISHED,
+        )
+        url = reverse("leads:website_enquiry")
+        self.client.post(url, self.data)
+        cache.clear()
+        self.client.post(url, {
+            **self.data,
+            "full_name": "Traveller Rao",
+            "email": self.data["email"].upper(),
+            "trip": str(other_trip.pk),
+            "joining_point": "Delhi",
+            "preferred_departure_month": start.strftime("%Y-%m"),
+            "preferred_schedule": str(other_schedule.pk),
+        })
+
+        self.assertEqual(Contact.objects.count(), 1)
+        self.assertEqual(Lead.objects.count(), 2)
+        self.assertEqual(set(Lead.objects.values_list("trip_id", flat=True)), {self.trip.pk, other_trip.pk})
+        contact = Contact.objects.get()
+        self.assertEqual(contact.full_name, "Traveller")
+        self.assertEqual(Lead.objects.filter(contact=contact).count(), 2)
+        self.assertEqual(len(mail.outbox), 2)
+
+    def test_partial_phone_or_email_matches_are_rejected_without_revealing_matches(self):
         url = reverse("leads:website_enquiry")
         self.client.post(url, self.data)
         for change, matched_field in (
@@ -132,8 +163,12 @@ class WebsiteEnquiryTests(TestCase):
         ):
             cache.clear()
             response = self.client.post(url, {**self.data, **change, "full_name": "Rohit"})
-            self.assertEqual(set(response.context["form"].errors), {matched_field})
+            self.assertIn("__all__", response.context["form"].errors)
+            self.assertNotIn("email", response.context["form"].errors)
+            self.assertNotIn("phone_number", response.context["form"].errors)
+            self.assertContains(response, "Please contact our team to continue.")
         self.assertEqual(Lead.objects.get().contact.full_name, "Traveller")
+        self.assertEqual(Contact.objects.count(), 1)
         self.assertEqual(len(mail.outbox), 1)
 
     @override_settings(MIDDLEWARE=[m for m in settings.MIDDLEWARE if not m.startswith("debug_toolbar.")],
@@ -154,12 +189,12 @@ class WebsiteEnquiryTests(TestCase):
         receipt = reverse("leads:website_enquiry_success")
         self.assertRedirects(self.client.post(url, self.data), receipt)
         duplicate = self.client.post(url, self.data)
-        self.assertEqual(set(duplicate.context["form"].errors), {"phone_number", "email"})
+        self.assertRedirects(duplicate, receipt)
         second = {**self.data, "phone_number": "9876501234",
                   "email": "second@example.com"}
         self.assertRedirects(self.client.post(url, second), receipt)
-        self.assertEqual(Lead.objects.count(), 2)
-        self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(Lead.objects.count(), 3)
+        self.assertEqual(len(mail.outbox), 3)
 
     @override_settings(DEBUG=False)
     def test_deployed_enquiry_limit_still_applies(self):

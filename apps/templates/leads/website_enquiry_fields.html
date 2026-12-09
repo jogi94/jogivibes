@@ -25,5 +25,5 @@
         {% endif %}
     {% endfor %}
     <button type="submit">Send enquiry</button>
-    <p class="enquiry-privacy-note">We use these details to respond to your enquiry.</p>
+    {% if not hide_privacy_note %}<p class="enquiry-privacy-note">We use these details to respond to your enquiry.</p>{% endif %}
 </form>

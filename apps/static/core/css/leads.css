@@ -1151,6 +1151,16 @@
 .lead-detail-page .lead-timeline-item { border-color: #edf1f5; }
 .lead-detail-aside .lead-payment-card { margin: 0; }
 .lead-feedback { padding: 10px 12px; border: 1px solid #d8e9dc; border-radius: 8px; background: #f2faf3; color: #486c51; }
+.lead-table .lead-contact-group-row th { padding: 12px 14px; border-top: 1px solid #dce5ef; background: #f5f8fc; color: #263650; text-align: left; }
+.lead-contact-group-row strong, .lead-contact-group-row small, .lead-contact-group-row span { display: inline-block; margin-right: 12px; }
+.lead-contact-group-row small { color: #65758d; font-weight: 400; }
+.lead-contact-group-row span { color: #728198; font-size: 11px; font-weight: 500; }
+.contact-enquiries-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.contact-enquiries-list li { padding-bottom: 10px; border-bottom: 1px solid #edf1f5; }
+.contact-enquiries-list li:last-child { padding-bottom: 0; border-bottom: 0; }
+.contact-enquiries-list a { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: #35445c; text-decoration: none; }
+.contact-enquiries-list a:hover { color: #456a9f; }
+.contact-enquiries-list small { display: block; margin-top: 4px; color: #8794a8; font-size: 11px; }
 @container (max-width: 900px) {
     .lead-detail-layout { grid-template-columns: minmax(0, 1fr); }
 }

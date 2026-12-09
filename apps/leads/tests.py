@@ -163,25 +163,26 @@ class PublicEnquiryTests(TestCase):
         send_email.assert_called_once()
 
     @patch("apps.leads.views.send_verification_email")
-    def test_repeated_staff_enquiry_is_rejected_by_phone_or_email(self, send_email):
+    def test_repeated_enquiry_reuses_contact_and_partial_matches_are_rejected(self, send_email):
         url = reverse("leads:website_enquiry")
         self.client.post(url, self.post_data())
-        for overrides, fields in (
-            ({}, {"phone_number", "email"}),
-            ({"phone_number": "+919876543210", "email": "different@example.com"}, {"phone_number"}),
-            ({"phone_number": "9876543211", "email": "ASHA@example.com"}, {"email"}),
+        cache.clear()
+        duplicate = self.client.post(url, self.post_data())
+        self.assertRedirects(duplicate, reverse("leads:website_enquiry_success"))
+        self.assertEqual(Contact.objects.count(), 1)
+        self.assertEqual(Lead.objects.count(), 2)
+
+        for overrides in (
+            {"phone_number": "+919876543210", "email": "different@example.com"},
+            {"phone_number": "9876543211", "email": "ASHA@example.com"},
         ):
             with self.subTest(overrides=overrides):
                 cache.clear()
                 response = self.client.post(url, self.post_data(**overrides))
-                self.assertEqual(set(response.context["form"].errors), fields)
-                if "phone_number" in fields:
-                    self.assertFormError(response.context["form"], "phone_number", "An enquiry already exists for this phone number.")
-                if "email" in fields:
-                    self.assertFormError(response.context["form"], "email", "An enquiry already exists for this email address.")
-                self.assertEqual(Lead.objects.count(), 1)
+                self.assertFormError(response.context["form"], None, "We couldn't safely match these contact details. Please contact our team to continue.")
+                self.assertEqual(Lead.objects.count(), 2)
                 self.assertEqual(Contact.objects.count(), 1)
-        self.assertEqual(send_email.call_count, 1)
+        self.assertEqual(send_email.call_count, 2)
 
     @patch("apps.leads.views.send_verification_email")
     def test_staff_email_page_hides_enquiry_buttons(self, send_email):
@@ -232,7 +233,7 @@ class PublicEnquiryTests(TestCase):
         self.assertEqual(Lead.objects.count(), 0)
 
     @patch("apps.leads.views.send_verification_email")
-    def test_returning_phone_does_not_create_another_lead(self, send_email):
+    def test_returning_contact_can_create_another_lead(self, send_email):
         self.client.post(reverse("leads:website_enquiry"), self.post_data())
         cache.clear()
         self.client.post(
@@ -241,7 +242,31 @@ class PublicEnquiryTests(TestCase):
         )
 
         self.assertEqual(Contact.objects.count(), 1)
-        self.assertEqual(Lead.objects.count(), 1)
+        self.assertEqual(Lead.objects.count(), 2)
+
+    @patch("apps.leads.views.send_verification_email")
+    def test_lead_list_groups_multiple_trip_enquiries_under_one_contact(self, send_email):
+        self.client.post(reverse("leads:website_enquiry"), self.post_data())
+        cache.clear()
+        self.client.post(reverse("leads:website_enquiry"), self.post_data())
+
+        response = self.client.get(reverse("leads:lead_list"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.context["contact_groups"]), 1)
+        self.assertEqual(len(response.context["contact_groups"][0].visible_leads), 2)
+        self.assertContains(response, "2 trip enquiries shown")
+
+    @patch("apps.leads.views.send_verification_email")
+    def test_lead_detail_links_to_other_enquiries_for_same_contact(self, send_email):
+        self.client.post(reverse("leads:website_enquiry"), self.post_data())
+        cache.clear()
+        self.client.post(reverse("leads:website_enquiry"), self.post_data())
+        first, second = Lead.objects.order_by("created", "pk")
+
+        response = self.client.get(reverse("leads:lead_detail", args=[first.pk]))
+
+        self.assertContains(response, "Other trip enquiries")
+        self.assertContains(response, reverse("leads:lead_detail", args=[second.pk]))
 
     def test_filled_honeypot_returns_success_without_crm_records(self):
         response = self.client.post(

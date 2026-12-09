@@ -6,13 +6,14 @@ from django.contrib import messages
 from django.core.cache import cache
 from django.db import transaction
 from django.db.models import F, Q
+from django.db.models import Max
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.views.generic import ListView, DetailView, FormView, DeleteView
 from dynamic_preferences.registries import global_preferences_registry
 from apps.bookings.services.manual_advance import quote_for_payment_request
 from apps.trips.annapurna_offer import ANNAPURNA_PRICES
 from apps.trips.models import Trip
-from apps.leads.models import Lead, EnquiryLink
+from apps.leads.models import Contact, Lead, EnquiryLink
 from apps.leads.permissions import get_accessible_leads, get_accessible_lead
 from apps.leads.selectors import get_enquiry_departure_schedules
 from django.core.exceptions import ValidationError
@@ -115,6 +116,15 @@ class WebsiteEnquiryView(FormView):
         initial = super().get_initial()
         selected_trip = self.get_selected_trip()
         initial["trip"] = selected_trip.pk if selected_trip else self.request.GET.get("trip", "")
+        schedule_id = self.request.GET.get("preferred_schedule", "")
+        if selected_trip and schedule_id.isdigit():
+            schedule = enquiry_schedules_for_trip(selected_trip.pk).filter(pk=schedule_id).first()
+            if schedule:
+                initial.update({
+                    "joining_point": schedule.joining_point,
+                    "preferred_departure_month": schedule.start_date.strftime("%Y-%m"),
+                    "preferred_schedule": schedule.pk,
+                })
         return initial
 
     def get_form_kwargs(self):
@@ -164,7 +174,7 @@ class WebsiteEnquiryView(FormView):
         self.request.session[WEBSITE_ENQUIRY_EMAIL_KEY] = submitted_email
         self.request.session[WEBSITE_ENQUIRY_EMAIL_FINGERPRINT_KEY] = fingerprint
         # Do not send mail to a prior contact's address when the submission differs.
-        email_key = f"enquiry-mail:{fingerprint}"
+        email_key = f"enquiry-mail:{lead.pk}:{fingerprint}"
         if email_fingerprint(contact.email) == fingerprint and allow_verification_delivery(email_key):
             try:
                 send_verification_email(lead)
@@ -274,22 +284,14 @@ def superuser_lead_deletion_enabled():
 
 
 class LeadListView(LoginRequiredMixin, ListView):
-    model = Lead
+    model = Contact
     template_name = "leads/lead_list.html"
-    context_object_name = "leads"
+    context_object_name = "contacts"
     paginate_by = 25
 
-    def get_queryset(self):
-        queryset = (
-            get_accessible_leads(self.request.user)
-            .select_related(
-                "contact",
-                "trip",
-                "campaign",
-                "assigned_to",
-                "preferred_schedule",
-            )
-            .order_by("-created")
+    def get_filtered_leads(self):
+        queryset = get_accessible_leads(self.request.user).select_related(
+            "contact", "trip", "campaign", "assigned_to", "preferred_schedule"
         )
 
         search = self.request.GET.get("q", "").strip()
@@ -336,15 +338,33 @@ class LeadListView(LoginRequiredMixin, ListView):
             except (ValueError, TypeError):
                 pass
 
-        return queryset
+        return queryset.order_by("-created", "-pk")
+
+    def get_queryset(self):
+        matching_lead_ids = self.get_filtered_leads().values("pk")
+        return (
+            Contact.objects.filter(leads__in=matching_lead_ids)
+            .annotate(last_enquiry=Max("leads__created"))
+            .distinct()
+            .order_by("-last_enquiry", "full_name", "pk")
+        )
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         today = timezone.localdate()
-        for lead in context["leads"]:
+        contacts = context["contacts"]
+        contact_ids = [contact.pk for contact in contacts]
+        leads_by_contact = {contact_id: [] for contact_id in contact_ids}
+        for lead in self.get_filtered_leads().filter(contact_id__in=contact_ids):
             if lead.next_follow_up_date:
                 lead.days_until_follow_up = (lead.next_follow_up_date - today).days
                 lead.days_overdue = max(0, -lead.days_until_follow_up)
+            leads_by_contact[lead.contact_id].append(lead)
+        for contact in contacts:
+            contact.visible_leads = leads_by_contact[contact.pk]
+        context["contact_groups"] = contacts
+        # Keep a flat list in context for existing extensions that consume it.
+        context["leads"] = [lead for contact in contacts for lead in contact.visible_leads]
         tab = self.request.GET.get("tab")
         context["active_tab"] = tab if tab in ("today", "unassigned") else "all"
         context["follow_up"] = self.request.GET.get("follow_up", "")
@@ -420,6 +440,13 @@ class LeadDetailView(LoginRequiredMixin, DetailView):
                 )
         context["interactions"] = self.object.interactions.select_related("created_by").order_by("-interaction_date")
         context["lead_bookings"] = self.object.bookings.prefetch_related("payments").order_by("-created")
+        context["other_leads"] = (
+            get_accessible_leads(self.request.user)
+            .filter(contact_id=self.object.contact_id)
+            .exclude(pk=self.object.pk)
+            .select_related("trip")
+            .order_by("-created")
+        )
         return context
 
 
