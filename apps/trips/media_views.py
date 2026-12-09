@@ -2,9 +2,7 @@ import mimetypes
 from pathlib import Path
 
 from django.conf import settings
-from django.core.exceptions import SuspiciousFileOperation
 from django.http import FileResponse, Http404
-from django.utils._os import safe_join
 from django.views.decorators.http import require_safe
 
 
@@ -16,9 +14,11 @@ def trip_media(request, path):
         raise Http404
 
     try:
-        image_path = Path(safe_join(settings.MEDIA_ROOT, path))
+        media_root = Path(settings.MEDIA_ROOT).resolve()
+        image_path = (media_root / path).resolve()
+        image_path.relative_to(media_root)
         image = image_path.open("rb")
-    except (FileNotFoundError, OSError, ValueError, SuspiciousFileOperation):
+    except (FileNotFoundError, OSError, ValueError):
         raise Http404
 
     response = FileResponse(
