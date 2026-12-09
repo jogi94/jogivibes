@@ -1,7 +1,11 @@
 from django.db import models
 from django.contrib.auth.base_user import BaseUserManager, AbstractBaseUser
 from django.contrib.auth.models import PermissionsMixin
+from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models.functions import Lower
+
+from apps.leads.utils import normalize_phone_number
 
 # Create your models here.
 
@@ -43,11 +47,11 @@ class CustomUserManager(BaseUserManager):
 
     @staticmethod
     def normalize_phone_number(phone_number):
-        # We should use a proper phone-number library here.
-        return phone_number.strip()
+        return normalize_phone_number(phone_number)
 
 class CustomUser(AbstractBaseUser, PermissionsMixin):
     phone_number = models.CharField(max_length=15, unique=True)
+    email = models.EmailField(blank=True, default="")
     phone_verified = models.BooleanField(default=False)
     first_name = models.CharField(max_length=150, null=True, blank=True)
     last_name = models.CharField(max_length=150, null=True, blank=True)
@@ -59,6 +63,41 @@ class CustomUser(AbstractBaseUser, PermissionsMixin):
     USERNAME_FIELD = "phone_number"
     REQUIRED_FIELDS = []
     objects = CustomUserManager()
+
+    @classmethod
+    def phone_number_in_use(cls, normalized_phone_number, exclude_pk=None):
+        existing_numbers = cls.objects.all()
+        if exclude_pk is not None:
+            existing_numbers = existing_numbers.exclude(pk=exclude_pk)
+
+        for existing_number in existing_numbers.values_list("phone_number", flat=True).iterator():
+            try:
+                existing_normalized = normalize_phone_number(existing_number)
+            except ValidationError:
+                # Leave malformed legacy rows intact; they cannot match a valid
+                # number being registered.
+                continue
+            if existing_normalized == normalized_phone_number:
+                return True
+        return False
+
+    def save(self, *args, **kwargs):
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None and "phone_number" not in update_fields:
+            super().save(*args, **kwargs)
+            return
+
+        normalized_number = normalize_phone_number(self.phone_number)
+        phone_changed = True
+        if self.pk:
+            existing_number = type(self).objects.filter(pk=self.pk).values_list("phone_number", flat=True).first()
+            phone_changed = existing_number != normalized_number
+
+        if phone_changed and type(self).phone_number_in_use(normalized_number, exclude_pk=self.pk):
+            raise ValidationError({"phone_number": "An account with this phone number already exists."})
+
+        self.phone_number = normalized_number
+        super().save(*args, **kwargs)
 
     class Meta:
         db_table = "accounts_user"
@@ -72,6 +111,16 @@ class CustomUser(AbstractBaseUser, PermissionsMixin):
                     | models.Q(username__isnull=False)
                 ),
                 name="user_has_name_or_username",
+            ),
+            models.UniqueConstraint(
+                Lower("email"),
+                condition=~models.Q(email=""),
+                name="users_email_ci_unique",
+            ),
+            models.UniqueConstraint(
+                Lower("username"),
+                condition=~models.Q(username__isnull=True) & ~models.Q(username=""),
+                name="users_username_ci_unique",
             ),
         ]
 

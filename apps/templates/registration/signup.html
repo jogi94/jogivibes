@@ -1,3 +1,36 @@
 {% extends "core/field_page.html" %}
 {% block page_title %}Sign up{% endblock %}
-{% block intro %}<p class="overline">Traveller account</p><h1>Sign up</h1><form class="signup" method="post">{% csrf_token %}{{ form.as_p }}<button class="field-button">Create account</button></form><p>Already registered? <a href="{% url 'login' %}">Log in</a></p>{% endblock %}
+{% block intro %}
+<p class="overline">Traveller account</p>
+<h1>Sign up</h1>
+{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+<form class="signup" method="post">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}
+        {% if field.name == "phone_country" %}
+        <div class="signup-phone-field">
+            <label for="{{ form.phone_number.id_for_label }}">Phone number *</label>
+            <div class="signup-phone-row">
+                {{ form.phone_country }}
+                {{ form.phone_number }}
+            </div>
+            {% if form.phone_number.help_text %}<small>{{ form.phone_number.help_text }}</small>{% endif %}
+            {{ form.phone_country.errors }}
+            {{ form.phone_number.errors }}
+        </div>
+        {% elif field.name == "phone_number" %}
+        {% else %}
+        <p>
+            <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} *{% endif %}</label>
+            {{ field }}
+            {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+            {{ field.errors }}
+        </p>
+        {% endif %}
+    {% endfor %}
+    <button class="field-button">Create account</button>
+</form>
+<p>We’ll email you a verification link before your account can be used.</p>
+<p>Already registered? <a href="{% url 'login' %}">Log in</a></p>
+{% endblock %}

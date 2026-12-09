@@ -1,0 +1,27 @@
+{% extends "core/field_page.html" %}
+{% block page_title %}{% if email_verified or already_verified %}Email verified{% else %}Verify your email{% endif %}{% endblock %}
+{% block intro %}
+<p class="overline">Traveller account</p>
+{% if email_verified %}
+    <h1>Email verified</h1>
+    <p>Your account is active. You can now continue to Jogi Vibes.</p>
+    <p><a class="field-button" href="{% url 'home' %}">Go to homepage</a></p>
+    <p><a href="{% url 'login' %}">Log in</a></p>
+{% elif already_verified %}
+    <h1>Email already verified</h1>
+    <p>This account is active. You can continue to Jogi Vibes or log in.</p>
+    <p><a class="field-button" href="{% url 'home' %}">Go to homepage</a></p>
+    <p><a href="{% url 'login' %}">Log in</a></p>
+{% elif valid_token %}
+    <h1>Confirm your email</h1>
+    <p>Select below to verify your email address and activate your account.</p>
+    <form method="post">
+        {% csrf_token %}
+        <button class="field-button">Verify email and activate account</button>
+    </form>
+{% else %}
+    <h1>Verification link expired</h1>
+    <p>This link is invalid, expired, or no longer matches your account email. Request a fresh link to continue.</p>
+    <p><a class="field-button" href="{% url 'signup_pending' %}">Resend verification email</a></p>
+{% endif %}
+{% endblock %}

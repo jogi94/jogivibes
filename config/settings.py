@@ -261,3 +261,7 @@ LOGGING = {
 }
 
 AUTH_USER_MODEL = "users.CustomUser"
+AUTHENTICATION_BACKENDS = [
+    "apps.users.backends.UsernameEmailOrPhoneBackend",
+    "django.contrib.auth.backends.ModelBackend",
+]

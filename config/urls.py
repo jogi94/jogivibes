@@ -12,12 +12,22 @@ from apps.core.views import HomeView, DashboardView
 from apps.core.preferences_views import DashboardPreferencesView
 
 
-from apps.core.public_views import SignupView, journal_post
+from apps.core.public_views import journal_post
 from apps.trips.views import TripListView
+from apps.users.forms import UsernameOrEmailAuthenticationForm
+from apps.users.views import (
+    ResendSignupVerificationView,
+    SignupPendingView,
+    SignupView,
+    VerifySignupEmailView,
+)
 
 
 urlpatterns = [
     path("accounts/signup/", SignupView.as_view(), name="signup"),
+    path("accounts/signup/pending/", SignupPendingView.as_view(), name="signup_pending"),
+    path("accounts/signup/resend-verification/", ResendSignupVerificationView.as_view(), name="signup_resend_verification"),
+    path("accounts/verify-email/<str:token>/", VerifySignupEmailView.as_view(), name="signup_verify_email"),
     path("events/", TripListView.as_view(page="events"), name="events"),
     path("seasonal-trips/", TripListView.as_view(page="seasonal"), name="seasonal"),
     path("search/", TripListView.as_view(page="search"), name="search"),
@@ -26,7 +36,10 @@ urlpatterns = [
     path("leads/", include("apps.leads.urls", namespace="leads")),
     path(
         "accounts/login/",
-        auth_views.LoginView.as_view(template_name="registration/login.html"),
+        auth_views.LoginView.as_view(
+            template_name="registration/login.html",
+            authentication_form=UsernameOrEmailAuthenticationForm,
+        ),
         name="login",
     ),
     path(

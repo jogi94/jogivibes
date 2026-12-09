@@ -64,7 +64,7 @@
 .catalog-filter { display: flex; flex-wrap: wrap; gap: var(--m3); align-items: end; border-block: 1px solid var(--line); padding: var(--m5) 0; margin: var(--m6) 0; }
 .catalog-filter label { flex: 1 1 145px; min-width: 0; font-size: .86rem; font-weight: 650; }
 .catalog-filter label:first-child { flex-grow: 2; }
-.catalog-filter input,.catalog-filter select,.signup input,#trip-enquiry :is(input:not([type=checkbox]),textarea,select) { display: block; width: 100%; margin-top: 5px; padding: 11px 12px; min-height: 44px; border: 1px solid #aeb8a6; border-radius: 5px; background: white; font: inherit; color: #223a31; }
+.catalog-filter input,.catalog-filter select,.signup :is(input,select),#trip-enquiry :is(input:not([type=checkbox]),textarea,select) { display: block; width: 100%; margin-top: 5px; padding: 11px 12px; min-height: 44px; border: 1px solid #aeb8a6; border-radius: 5px; background: white; font: inherit; color: #223a31; }
 .catalog-filter-actions { display: flex; flex: 1 0 100%; align-items: center; gap: var(--m2); margin-top: var(--m1); }
 .catalog-results-head { display: flex; align-items: center; justify-content: space-between; gap: var(--m4); margin-bottom: var(--m5); }
 .catalog-results-head h2 { margin: 0; }
@@ -89,6 +89,10 @@
 #trip-enquiry button { background: #204534; color: white; border: 0; padding: 14px 18px; border-radius: 5px; cursor: pointer; font: inherit; }
 .lead-form-error,.signup .errorlist { color: #8d332b; }
 .signup .helptext,.signup ul { font-size: .83rem; }
+.signup-phone-field { margin-block: 1em; }
+.signup-phone-row { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.25fr); gap: 8px; margin-top: 5px; }
+.signup-phone-row :is(input,select) { min-width: 0; margin-top: 0; }
+.signup-phone-field > small { display: block; margin-top: 4px; }
 .public-site .hero-section { visibility: visible; opacity: 1; }
 /* Keep overflow visible so desktop dropdowns can extend past the rounded bar. */
 .public-site .site-header {

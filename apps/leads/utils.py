@@ -3,12 +3,12 @@ import phonenumbers
 from django.core.exceptions import ValidationError
 
 
-def normalize_phone_number(phone_number: str) -> str:
+def normalize_phone_number(phone_number: str, default_region: str = "IN") -> str:
     """
     Normalize phone numbers to E.164 format.
 
-    Indian 10-digit numbers default to country code +91.
-    International numbers must include their country code.
+    Numbers without a leading + are interpreted using default_region.
+    Explicit international numbers keep their own country code.
     """
 
     if not phone_number:
@@ -16,10 +16,8 @@ def normalize_phone_number(phone_number: str) -> str:
 
     phone_number = phone_number.strip()
     try:
-        if phone_number.isdigit() and len(phone_number) == 10:
-            parsed_number = phonenumbers.parse(phone_number, "IN")
-        else:
-            parsed_number = phonenumbers.parse(phone_number, None)
+        region = None if phone_number.startswith("+") else default_region
+        parsed_number = phonenumbers.parse(phone_number, region)
 
         if not phonenumbers.is_valid_number(parsed_number):
             raise ValidationError("Enter a valid phone number.")

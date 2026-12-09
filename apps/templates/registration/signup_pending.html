@@ -1,0 +1,21 @@
+{% extends "core/field_page.html" %}
+{% block page_title %}Verify your email{% endblock %}
+{% block intro %}
+<p class="overline">Traveller account</p>
+<h1>Check your email</h1>
+{% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+<p>Confirm your email address using the link we sent. Your account will be ready to log in after confirmation.</p>
+{% if pending_email %}<p>The email address on this account is <strong>{{ pending_email }}</strong>. Check that it’s correct before requesting another email.</p>{% endif %}
+<h2>Didn’t receive the email?</h2>
+<form class="signup" method="post" action="{% url 'signup_resend_verification' %}">
+    {% csrf_token %}
+    {{ resend_form.non_field_errors }}
+    <p>
+        <label for="{{ resend_form.email.id_for_label }}">{{ resend_form.email.label }}</label>
+        {{ resend_form.email }}
+        {{ resend_form.email.errors }}
+    </p>
+    <button class="field-button">Resend verification email</button>
+</form>
+<p><a href="{% url 'login' %}">Back to log in</a></p>
+{% endblock %}
