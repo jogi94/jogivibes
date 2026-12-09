@@ -14,6 +14,7 @@ from apps.core.preferences_views import DashboardPreferencesView
 
 from apps.core.public_views import journal_post
 from apps.trips.views import TripListView
+from apps.trips.media_views import trip_media
 from apps.users.forms import UsernameOrEmailAuthenticationForm
 from apps.users.views import (
     ResendSignupVerificationView,
@@ -55,6 +56,7 @@ urlpatterns = [
     ],
     path("dashboard/", login_required(DashboardView.as_view()), name="dashboard"),
     path("dashboard/preferences/", DashboardPreferencesView.as_view(), name="dashboard_preferences"),
+    path("media/<path:path>", trip_media, name="trip_media"),
     path("trips/", include("apps.trips.urls", namespace="trips")),
 ]
 
