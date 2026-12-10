@@ -28,7 +28,10 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     const updateButton = (saved) => {
         wishlist.setAttribute('aria-pressed', String(saved));
-        wishlist.querySelector('span').textContent = saved ? 'Saved to Wishlist' : 'Add to Wishlist';
+        wishlist.title = saved ? 'Remove from wishlist' : 'Add to wishlist';
+        const icon = wishlist.querySelector('i');
+        icon.classList.toggle('ti-heart', !saved);
+        icon.classList.toggle('ti-heart-filled', saved);
     };
     updateButton(readWishlist().includes(wishlist.dataset.trip));
     wishlist.addEventListener('click', () => {

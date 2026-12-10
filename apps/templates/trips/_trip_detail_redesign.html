@@ -1,8 +1,21 @@
 {% load static %}
 <div class="trip-page">
-  <div class="trip-heading-nav"><a class="trip-back" href="{% url 'trips:list' %}">Go back</a><nav class="trip-crumb" aria-label="Breadcrumb"><a href="{% url 'home' %}">Home</a><span>›</span><a href="{% url 'trips:list' %}">Trips</a><span>›</span><span aria-current="page">{{ trip.name }}</span></nav></div>
+  <div class="trip-heading-nav">
+    <div class="trip-toolbar">
+      <a class="trip-back" href="{% url 'trips:list' %}"><i class="ti ti-arrow-left" aria-hidden="true"></i> Back</a>
+      <div class="trip-heading-actions">
+        <button type="button" id="trip-share" aria-label="Share trip" title="Share trip"><i class="ti ti-share" aria-hidden="true"></i></button>
+        <button type="button" id="trip-wishlist" data-trip="{{ trip.slug }}" aria-label="Wishlist" title="Add to wishlist" aria-pressed="false"><i class="ti ti-heart" aria-hidden="true"></i></button>
+      </div>
+    </div>
+    <nav class="trip-crumb" aria-label="Breadcrumb">
+      <a href="{% url 'home' %}">Home</a><span aria-hidden="true">›</span>
+      <a href="{% url 'trips:list' %}">Trips</a><span aria-hidden="true">›</span>
+      <span aria-current="page">{{ trip.name }}</span>
+    </nav>
+  </div>
   <header class="trip-heading">
-    <div class="trip-heading-row"><h1>{{ trip.name }}</h1><div class="trip-heading-actions"><button type="button" id="trip-share"><i class="ti ti-share" aria-hidden="true"></i> Share</button><button type="button" id="trip-wishlist" data-trip="{{ trip.slug }}" aria-pressed="false"><i class="ti ti-heart" aria-hidden="true"></i> <span>Add to Wishlist</span></button></div></div>
+    <h1>{{ trip.name }}</h1>
     <p class="trip-heading-meta"><span><i class="ti ti-map-pin" aria-hidden="true"></i> {{ trip.destination }}</span>{% if trip.category %}<span>{{ trip.category }}</span>{% endif %}</p>
     <p class="trip-action-message" id="trip-action-message" role="status" aria-live="polite"></p>
     {% if user.is_staff %}<p class="trip-admin"><a href="{% url 'trips:trip_update' trip.slug %}">Edit trip</a>{% if perms.trips.delete_trip %} · <a href="{% url 'trips:trip_delete' trip.slug %}">Delete trip</a>{% endif %}</p>{% endif %}
@@ -125,5 +138,5 @@
     </section>
   {% endif %}
 </div>
-<script src="{% static 'core/js/trip-detail-actions.js' %}?v=5" defer></script>
+<script src="{% static 'core/js/trip-detail-actions.js' %}?v=6" defer></script>
 {% if trip.status == 'published' %}{{ departure_schedules|json_script:"departure-schedules" }}<script src="{% static 'core/js/enquiry-schedules.js' %}" defer></script>{% endif %}

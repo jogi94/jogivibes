@@ -234,12 +234,44 @@
 @media (max-width: 600px) { .trip-inclusion-cards { grid-auto-columns: calc((100% - 14px) / 2); } .trip-inclusion-card { padding: 16px; } }
 @media (max-width: 380px) { .trip-inclusion-cards { grid-auto-columns: 88%; } }
 
-.trip-heading-nav { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
-.trip-heading-nav .trip-crumb { margin: 0; }
-.trip-page .trip-back, .trip-heading-actions button { display: inline-flex; align-items: center; gap: 7px; border: 1px solid #eceaf0; border-radius: 999px; padding: 9px 16px; background: #fff; color: #454959; text-decoration: none; font: inherit; font-size: .85rem; cursor: pointer; }
-.trip-heading-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
-.trip-heading-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.trip-heading-nav .trip-crumb {
+  margin: 16px 0 0;
+  align-items: center;
+}
+.trip-heading-nav .trip-crumb a { text-decoration: none; }
+.trip-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.trip-page .trip-back, .trip-heading-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  border: 1px solid #eceaf0;
+  border-radius: 999px;
+  padding: 9px 16px;
+  background: #fff;
+  color: #454959;
+  text-decoration: none;
+  font: inherit;
+  font-size: .85rem;
+  cursor: pointer;
+}
+.trip-heading-actions { display: flex; gap: 8px; }
+.trip-heading-actions button { width: 44px; padding: 0; justify-content: center; }
+.trip-toolbar i { font-size: 1.25rem; }
 .trip-heading-actions button:hover, .trip-heading-actions button[aria-pressed="true"] { background: #f7f4f8; border-color: #d9cbe0; }
 .trip-page .trip-action-message { margin: 0; font-size: .85rem; color: #747582; }
 .trip-page .trip-action-message:not(:empty) { margin-top: 10px; }
-@media (max-width: 600px) { .trip-heading-row { flex-direction: column; gap: 12px; } .trip-heading-nav .trip-crumb { width: 100%; } }
+
+@media (max-width: 600px) {
+  .trip-heading-nav .trip-crumb { gap: 8px; font-size: .8rem; }
+  .trip-page .trip-heading { margin: 20px 0 22px; }
+  .trip-page .trip-heading h1 {
+    font-size: clamp(1.65rem, 7.5vw, 2.15rem);
+    line-height: 1.14;
+  }
+}
