@@ -73,7 +73,7 @@
             <article class="home-trip-card">
                 <a class="home-trip-card__link" href="{% url 'trips:trip_detail' trip.slug %}">
                     <div class="home-trip-card__image">
-                        {% if trip.featured_images %}<img src="{{ trip.featured_images.0.image.url }}" alt="{{ trip.featured_images.0.caption|default:trip.name }}" loading="lazy">{% else %}{% include "components/trip_art.html" %}{% endif %}
+                        {% if trip.featured_images %}<img src="{{ trip.featured_images.0.display_url }}" alt="{{ trip.featured_images.0.caption|default:trip.name }}" loading="lazy">{% else %}{% include "components/trip_art.html" %}{% endif %}
                         {% if trip.card_price %}<span class="home-trip-card__price">From ₹{{ trip.card_price|floatformat:0 }}</span>{% endif %}
                         <span class="home-trip-card__bookmark" aria-hidden="true"><i class="ti ti-bookmark"></i></span>
                         <div class="home-trip-card__caption"><h3>{{ trip.name }}</h3><p><span><i class="ti ti-map-pin"></i>{{ trip.destination }}</span><span><i class="ti ti-clock"></i>{{ trip.duration_days }} days</span></p></div>

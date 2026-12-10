@@ -34,7 +34,7 @@
       <div class="trip-listing-card__media" data-trip-gallery>
         <a class="trip-listing-card__image-link" href="{{ trip.get_absolute_url }}" aria-label="View {{ trip.name }}">
           {% if trip.cover_images %}
-            {% for photo in trip.cover_images %}<img class="trip-listing-card__image{% if forloop.first %} is-active{% endif %}" src="{{ photo.image.url }}" alt="" loading="lazy">{% endfor %}
+            {% for photo in trip.cover_images %}<img class="trip-listing-card__image{% if forloop.first %} is-active{% endif %}" src="{{ photo.display_url }}" alt="" loading="lazy">{% endfor %}
           {% else %}
             <img class="trip-listing-card__image is-active" src="{% if 'haridwar' in trip.slug %}{% static 'core/art/river.webp' %}{% elif 'yatra' in trip.slug %}{% static 'core/art/pilgrim.webp' %}{% else %}{% static 'core/art/valley.webp' %}{% endif %}" alt="" loading="lazy">
           {% endif %}
