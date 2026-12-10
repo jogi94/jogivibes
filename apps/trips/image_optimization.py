@@ -15,8 +15,10 @@ def make_webp_copy(source, original_size):
         with Image.open(source) as image:
             if image.format != "JPEG":
                 return None
+            # Let Pillow use JPEG decoder scaling before EXIF handling loads
+            # pixels. The square bounding box also fits rotated photos.
+            image.thumbnail(MAX_WEB_DIMENSIONS, Image.Resampling.LANCZOS)
             photo = ImageOps.exif_transpose(image)
-            photo.thumbnail(MAX_WEB_DIMENSIONS, Image.Resampling.LANCZOS)
             options = {"quality": 90, "method": 4}
             if photo.mode == "RGB" and photo.info.get("icc_profile"):
                 options["icc_profile"] = photo.info["icc_profile"]
