@@ -4,7 +4,7 @@ from django.urls import Resolver404, resolve
 
 
 class PublicEnquiryOnlyMiddleware:
-    """Expose enquiry entry, sign-in, and required static assets publicly."""
+    """Expose approved pages and assets to signed-out visitors."""
 
     public_paths = {
         "/leads/enquiry/",
@@ -36,7 +36,9 @@ class PublicEnquiryOnlyMiddleware:
                 view = match.func
             except Resolver404:
                 raise Http404("Page not found.")
-            if match.view_name in {"trips:trip_detail", "trips:itinerary_download", "journal_post"}:
+            if match.view_name in {
+                "trips:trip_detail", "trips:itinerary_download", "journal_post", "trip_media",
+            }:
                 return self.get_response(request)
             if not hasattr(view, "login_url"):
                 raise Http404("Page not found.")
