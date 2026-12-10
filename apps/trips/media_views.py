@@ -21,10 +21,11 @@ def trip_media(request, path):
     except (FileNotFoundError, OSError, ValueError):
         raise Http404
 
-    response = FileResponse(
-        image,
-        content_type=mimetypes.guess_type(path)[0] or "application/octet-stream",
+    content_type = (
+        "image/webp" if image_path.suffix.lower() == ".webp"
+        else mimetypes.guess_type(path)[0] or "application/octet-stream"
     )
+    response = FileResponse(image, content_type=content_type)
     response["Cache-Control"] = "public, max-age=86400"
     response["X-Content-Type-Options"] = "nosniff"
     return response
