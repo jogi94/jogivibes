@@ -1231,7 +1231,7 @@
 .lead-table-compact .lead-contact-identity > * { margin: 0; }
 .lead-table-compact .lead-group-enquiry td:first-child { background: #fafbfd; border-right: 1px solid #e9eef5; }
 .lead-table-compact .lead-group-enquiry[hidden] { display: none; }
-.lead-panel .lead-table-compact .lead-trip-link { color: #214eb8; }
+.lead-panel .lead-table-compact .lead-traveller-link { color: #214eb8; }
 .lead-table-compact .lead-group-toggle {
     display: inline-flex;
     align-items: center;
