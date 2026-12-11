@@ -93,6 +93,25 @@
             </div>
         </section>
 
+        {% if object and not is_event_form %}
+        <section class="trip-form-section" aria-labelledby="trip-packages-heading">
+            <div class="trip-form-section-intro">
+                <div><h2 id="trip-packages-heading">What's included / Not included</h2>
+                <p>Manage the items shown to travellers for each package. Save any trip changes before opening a package.</p></div>
+            </div>
+            <div class="trip-form-section-fields">
+                {% for package in editable_packages %}
+                    <p><a class="trip-form-button" href="{% url 'trips:package_items' object.slug package.pk %}">
+                        {{ package.name }}{% if not package.is_active %} (inactive){% endif %}
+                    </a></p>
+                {% empty %}
+                    <p>This trip has no packages yet.</p>
+                    {% if perms.trips.add_package %}<p><a href="{% url 'admin:trips_package_add' %}?trip={{ object.pk }}">Add a package</a></p>{% endif %}
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+
         <section class="trip-form-section" aria-labelledby="trip-route-heading">
             <div class="trip-form-section-intro">
                 <span class="trip-form-section-icon" aria-hidden="true">⌁</span>

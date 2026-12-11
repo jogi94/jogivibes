@@ -11,7 +11,7 @@ from apps.trips.views import (
 )
 
 
-from apps.trips import itinerary_views
+from apps.trips import itinerary_views, package_views
 
 app_name = "trips"
 
@@ -21,6 +21,7 @@ urlpatterns = [
     path("manage/events/", itinerary_views.manage_events, name="event_manage"),
     path("events/create/", login_required(EventCreateView.as_view()), name="event_create"),
     path("events/<slug:slug>/edit/", login_required(EventUpdateView.as_view()), name="event_update"),
+    path("<slug:slug>/packages/<int:package_pk>/items/", package_views.edit_package_items, name="package_items"),
     path("<slug:slug>/itinerary/edit/", itinerary_views.edit_itinerary, name="itinerary_edit"),
     path("<slug:slug>/departures/new/", itinerary_views.departure, name="departure_add"),
     path("<slug:slug>/departures/<int:pk>/", itinerary_views.departure, name="departure_edit"),

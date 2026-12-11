@@ -1,0 +1,54 @@
+{% extends "trips/editor_base.html" %}
+{% load static %}
+{% block title %}Package items | {{ package.name }}{% endblock %}
+{% block styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'core/css/trip-form.css' %}?v=4">{% endblock %}
+{% block editor %}
+<div class="trip-form-page">
+    <nav class="trip-form-breadcrumbs" aria-label="Breadcrumb">
+        <a href="{% url 'trips:trip_update' package.trip.slug %}">Back to Edit trip</a>
+        <span>{{ package.trip.name }}</span>
+    </nav>
+    <header class="trip-form-header">
+        <div>
+            <h1>{{ package.name }}</h1>
+            <p>{{ package.trip.name }}{% if not package.is_active %} · Inactive package{% endif %}</p>
+        </div>
+    </header>
+
+    <div class="trip-form">
+        {% for heading, entries in groups %}
+        <section class="trip-form-section" aria-labelledby="package-group-{{ forloop.counter }}">
+            <div class="trip-form-section-intro">
+                <h2 id="package-group-{{ forloop.counter }}">{{ heading }}</h2>
+            </div>
+            <div class="trip-form-section-fields">
+                {% for item, item_form in entries %}
+                    <details{% if item_form.errors %} open{% endif %}>
+                        <summary>{{ item.name }}</summary>
+                        <form method="post" class="trip-form">
+                            {% csrf_token %}
+                            <input type="hidden" name="item_id" value="{{ item.pk }}">
+                            {% include "trips/_package_item_fields.html" with item_form=item_form only %}
+                            <div>
+                                <button type="submit" name="action" value="save" class="trip-form-button trip-form-button-primary">Save item</button>
+                                <button type="submit" name="action" value="remove" class="trip-form-button" formnovalidate>Remove item</button>
+                            </div>
+                        </form>
+                    </details>
+                {% empty %}
+                    <p>No items yet.</p>
+                {% endfor %}
+            </div>
+        </section>
+        {% endfor %}
+        <section class="trip-form-section" aria-labelledby="package-add-heading">
+            <div class="trip-form-section-intro"><h2 id="package-add-heading">Add an item</h2></div>
+            <form method="post" class="trip-form-section-fields">
+                {% csrf_token %}
+                {% include "trips/_package_item_fields.html" with item_form=add_form only %}
+                <div><button type="submit" name="action" value="save" class="trip-form-button trip-form-button-primary">Add item</button></div>
+            </form>
+        </section>
+    </div>
+</div>
+{% endblock %}

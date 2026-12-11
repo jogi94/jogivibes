@@ -1,7 +1,7 @@
 from django import forms
 
 from apps.trips.enums import Season
-from apps.trips.models import Trip
+from apps.trips.models import PackageItem, Trip
 
 
 class MultipleImageInput(forms.ClearableFileInput):
@@ -48,3 +48,16 @@ class TripForm(forms.ModelForm):
             "duration_days",
             "max_altitude_m",
         )
+
+
+class PackageItemForm(forms.ModelForm):
+    is_included = forms.TypedChoiceField(
+        label="List",
+        choices=(("True", "What's included"), ("False", "Not included")),
+        coerce=lambda value: value == "True",
+    )
+
+    class Meta:
+        model = PackageItem
+        fields = ("name", "description", "is_included")
+        widgets = {"description": forms.Textarea(attrs={"rows": 2})}

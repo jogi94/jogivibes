@@ -342,6 +342,8 @@ class TripUpdateView(TripEditorMixin, UpdateView):
         context["existing_images"] = self.object.images.exclude(image="").order_by(
             "-is_cover", "sort_order", "id"
         )
+        if not self.object.is_event:
+            context["editable_packages"] = self.object.packages.filter(retired_at__isnull=True)
         return context
 
 
