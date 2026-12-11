@@ -5,7 +5,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.core.cache import cache
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import F, Min, Q
 from django.db.models import Max
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.views.generic import ListView, DetailView, FormView, DeleteView
@@ -289,6 +289,12 @@ class LeadListView(LoginRequiredMixin, ListView):
     context_object_name = "contacts"
     paginate_by = 25
 
+    def get_active_tab(self):
+        tab = self.request.GET.get("tab")
+        if tab in ("due", "today"):
+            return "due"
+        return "unassigned" if tab == "unassigned" else "all"
+
     def get_filtered_leads(self):
         queryset = get_accessible_leads(self.request.user).select_related(
             "contact", "trip", "campaign", "assigned_to", "preferred_schedule"
@@ -299,9 +305,9 @@ class LeadListView(LoginRequiredMixin, ListView):
         trip_id = self.request.GET.get("trip", "").strip()
         month = self.request.GET.get("month", "").strip()
 
-        tab = self.request.GET.get("tab")
-        if tab == "today":
-            queryset = queryset.filter(next_follow_up_date=timezone.localdate())
+        tab = self.get_active_tab()
+        if tab == "due":
+            queryset = queryset.filter(next_follow_up_date__lte=timezone.localdate())
         elif tab == "unassigned":
             queryset = queryset.filter(assigned_to__isnull=True)
 
@@ -338,10 +344,18 @@ class LeadListView(LoginRequiredMixin, ListView):
             except (ValueError, TypeError):
                 pass
 
+        if tab == "due":
+            return queryset.order_by("next_follow_up_date", "-created", "-pk")
         return queryset.order_by("-created", "-pk")
 
     def get_queryset(self):
-        matching_lead_ids = self.get_filtered_leads().values("pk")
+        matching_lead_ids = self.get_filtered_leads().order_by().values("pk")
+        if self.get_active_tab() == "due":
+            return (
+                Contact.objects.filter(leads__in=matching_lead_ids)
+                .annotate(earliest_due=Min("leads__next_follow_up_date"))
+                .order_by("earliest_due", "full_name", "pk")
+            )
         return (
             Contact.objects.filter(leads__in=matching_lead_ids)
             .annotate(last_enquiry=Max("leads__created"))
@@ -365,8 +379,7 @@ class LeadListView(LoginRequiredMixin, ListView):
         context["contact_groups"] = contacts
         # Keep a flat list in context for existing extensions that consume it.
         context["leads"] = [lead for contact in contacts for lead in contact.visible_leads]
-        tab = self.request.GET.get("tab")
-        context["active_tab"] = tab if tab in ("today", "unassigned") else "all"
+        context["active_tab"] = self.get_active_tab()
         context["follow_up"] = self.request.GET.get("follow_up", "")
         context["can_manage_lead"] = is_crm_admin(self.request.user)
         context["search_query"] = self.request.GET.get("q", "")

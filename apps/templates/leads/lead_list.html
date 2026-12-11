@@ -13,7 +13,7 @@
         <p role="status">{{ message }}</p>
     {% endfor %}
     <div class="lead-page-header">
-        <h1>Leads</h1>
+        <h1>{% if active_tab == "due" %}Due Leads{% else %}Leads{% endif %}</h1>
         <div class="lead-create-actions">
             <a class="lead-button" href="{% url 'leads:create_enquiry_link' %}">Create enquiry link</a>
             <a class="lead-button primary" href="{% url 'leads:website_enquiry' %}" target="_blank" rel="noopener">+ Add lead</a>
@@ -22,7 +22,7 @@
     <section class="lead-panel" aria-label="Lead directory">
     <nav class="lead-tabs" aria-label="Lead lists">
         <a href="{% querystring tab=None page=None %}" {% if active_tab == "all" %}aria-current="page"{% endif %}>All leads</a>
-        <a href="{% querystring tab="today" page=None %}" {% if active_tab == "today" %}aria-current="page"{% endif %}>Due today</a>
+        <a href="{% querystring tab="due" page=None %}" {% if active_tab == "due" %}aria-current="page"{% endif %}>Due Leads</a>
         <a href="{% querystring tab="unassigned" page=None %}" {% if active_tab == "unassigned" %}aria-current="page"{% endif %}>Unassigned</a>
     </nav>
     <form method="get" class="lead-filters">
@@ -80,7 +80,7 @@
                         <td><span class="lead-badge status-{{ lead.status|lower }}">{{ lead.get_status_display }}</span></td>
                         <td>{{ lead.get_interest_level_display }}</td>
                         <td>{{ lead.assigned_to|default:"Unassigned" }}</td>
-                        <td>{% if lead.days_overdue %}<span class="overdue" title="{{ lead.next_follow_up_date }}">{{ lead.days_overdue }} day{{ lead.days_overdue|pluralize }} overdue</span>{% elif lead.days_until_follow_up == 0 %}<strong class="due-today">Today</strong>{% else %}{{ lead.next_follow_up_date|date:"j M Y"|default:"—" }}{% endif %}</td>
+                        <td>{% if lead.days_overdue %}<span class="overdue" title="{{ lead.next_follow_up_date }}">{{ lead.days_overdue }} day{{ lead.days_overdue|pluralize }} overdue</span>{% elif lead.days_until_follow_up == 0 %}<strong class="due-today">Due today</strong>{% else %}{{ lead.next_follow_up_date|date:"j M Y"|default:"—" }}{% endif %}</td>
                         <td>
                             <button class="lead-more" type="button" aria-label="Actions for {{ contact.full_name }}: {{ lead.trip.name }}" popovertarget="actions-{{ lead.pk }}" style="anchor-name: --lead-{{ lead.pk }}">•••</button>
                             <div class="lead-action-menu" id="actions-{{ lead.pk }}" popover style="position-anchor: --lead-{{ lead.pk }}">
