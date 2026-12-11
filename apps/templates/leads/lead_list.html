@@ -51,7 +51,7 @@
 
     <div id="lead-results" aria-live="polite">
     <div class="lead-table-wrapper">
-        <table class="lead-table{% if active_tab == "all" %} lead-table-all{% endif %}">
+        <table class="lead-table{% if compact_lead_table %} lead-table-compact{% endif %}">
             <thead>
                 <tr>
                     <th>Traveller</th>
@@ -60,16 +60,16 @@
                     <th>Interest</th>
                     <th>Assigned To</th>
                     <th>Next Follow-up</th>
-                    <th>{% if active_tab == "all" %}Actions{% else %}<span class="visually-hidden">Actions</span>{% endif %}</th>
+                    <th>{% if compact_lead_table %}Actions{% else %}<span class="visually-hidden">Actions</span>{% endif %}</th>
                 </tr>
             </thead>
             {% for contact in contact_groups %}
                 {% with enquiry_count=contact.visible_leads|length %}
                 <tbody>
-                    {% if active_tab != "all" or enquiry_count > 1 %}
+                    {% if not compact_lead_table or enquiry_count > 1 %}
                     <tr class="lead-contact-group-row">
                         <th colspan="7" scope="rowgroup">
-                            {% if active_tab == "all" %}
+                            {% if compact_lead_table %}
                             <div class="lead-contact-strip">
                                 <div class="lead-contact-identity">
                                     <strong>{{ contact.full_name }}</strong>
@@ -93,9 +93,9 @@
                     </tr>
                     {% endif %}
                     {% for lead in contact.visible_leads %}
-                    <tr{% if active_tab == "all" and enquiry_count > 1 %} id="enquiry-{{ lead.pk }}" class="lead-group-enquiry" data-lead-group-row{% endif %}>
+                    <tr{% if compact_lead_table and enquiry_count > 1 %} id="enquiry-{{ lead.pk }}" class="lead-group-enquiry" data-lead-group-row{% endif %}>
                         <td>
-                            {% if active_tab == "all" %}
+                            {% if compact_lead_table %}
                                 {% if enquiry_count == 1 %}
                                     <strong>{{ contact.full_name }}</strong>
                                     <small>{% include "leads/_contact_details.html" %}</small>
@@ -105,7 +105,7 @@
                             {% endif %}
                         </td>
                         <td>
-                            <strong>{% if active_tab == "all" %}
+                            <strong>{% if compact_lead_table %}
                                 <a class="lead-trip-link" href="{% url 'leads:lead_detail' lead.pk %}"
                                    aria-label="{{ lead.trip.name }} enquiry for {{ contact.full_name }}"
                                    up-on-dismissed="up.reload('.lead-page')">{{ lead.trip.name }}</a>

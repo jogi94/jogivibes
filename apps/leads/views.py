@@ -380,6 +380,7 @@ class LeadListView(LoginRequiredMixin, ListView):
         # Keep a flat list in context for existing extensions that consume it.
         context["leads"] = [lead for contact in contacts for lead in contact.visible_leads]
         context["active_tab"] = self.get_active_tab()
+        context["compact_lead_table"] = context["active_tab"] in {"all", "due"}
         context["follow_up"] = self.request.GET.get("follow_up", "")
         context["can_manage_lead"] = is_crm_admin(self.request.user)
         context["search_query"] = self.request.GET.get("q", "")
