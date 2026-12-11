@@ -21,7 +21,7 @@
     </div>
     <section class="lead-panel" aria-label="Lead directory">
     <nav class="lead-tabs" aria-label="Lead lists">
-        <a href="{% querystring tab=None page=None %}" {% if active_tab == "all" %}aria-current="page"{% endif %}>All leads</a>
+        <a href="{% querystring tab=None page=None %}" {% if active_tab == "all" %}aria-current="page"{% endif %}>All Leads</a>
         <a href="{% querystring tab="due" page=None %}" {% if active_tab == "due" %}aria-current="page"{% endif %}>Due Leads</a>
         <a href="{% querystring tab="unassigned" page=None %}" {% if active_tab == "unassigned" %}aria-current="page"{% endif %}>Unassigned</a>
     </nav>
@@ -51,7 +51,7 @@
 
     <div id="lead-results" aria-live="polite">
     <div class="lead-table-wrapper">
-        <table class="lead-table">
+        <table class="lead-table{% if active_tab == "all" %} lead-table-all{% endif %}">
             <thead>
                 <tr>
                     <th>Traveller</th>
@@ -60,23 +60,58 @@
                     <th>Interest</th>
                     <th>Assigned To</th>
                     <th>Next Follow-up</th>
-                    <th aria-label="Actions"></th>
+                    <th>{% if active_tab == "all" %}Actions{% else %}<span class="visually-hidden">Actions</span>{% endif %}</th>
                 </tr>
             </thead>
-            <tbody>
-                {% for contact in contact_groups %}
+            {% for contact in contact_groups %}
+                {% with enquiry_count=contact.visible_leads|length %}
+                <tbody>
+                    {% if active_tab != "all" or enquiry_count > 1 %}
                     <tr class="lead-contact-group-row">
                         <th colspan="7" scope="rowgroup">
-                            <strong>{{ contact.full_name }}</strong>
-                            <small>{{ contact.phone_number }}{% if contact.email %} · {{ contact.email }}{% endif %}</small>
-                            <span>{{ contact.visible_leads|length }} trip enquir{{ contact.visible_leads|length|pluralize:"y,ies" }} shown</span>
+                            {% if active_tab == "all" %}
+                            <div class="lead-contact-strip">
+                                <div class="lead-contact-identity">
+                                    <strong>{{ contact.full_name }}</strong>
+                                    <small>{% include "leads/_contact_details.html" %}</small>
+                                </div>
+                                <button class="lead-group-toggle" type="button" data-lead-toggle aria-expanded="true"
+                                        aria-label="{{ enquiry_count }} enquiries for {{ contact.full_name }}"
+                                        aria-controls="{% for lead in contact.visible_leads %}enquiry-{{ lead.pk }}{% if not forloop.last %} {% endif %}{% endfor %}">
+                                    {{ enquiry_count }} enquiries
+                                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                        <path d="m4 10 4-4 4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
+                                </button>
+                            </div>
+                            {% else %}
+                                <strong>{{ contact.full_name }}</strong>
+                                <small>{% include "leads/_contact_details.html" %}</small>
+                                <span>{{ enquiry_count }} trip enquir{{ enquiry_count|pluralize:"y,ies" }} shown</span>
+                            {% endif %}
                         </th>
                     </tr>
+                    {% endif %}
                     {% for lead in contact.visible_leads %}
-                    <tr>
-                        <td><a href="{% url 'leads:lead_detail' lead.pk %}"
-                               up-on-dismissed="up.reload('.lead-page')">View enquiry</a></td>
-                        <td><strong>{{ lead.trip.name }}</strong><small>{{ lead.get_source_display }}</small></td>
+                    <tr{% if active_tab == "all" and enquiry_count > 1 %} id="enquiry-{{ lead.pk }}" class="lead-group-enquiry" data-lead-group-row{% endif %}>
+                        <td>
+                            {% if active_tab == "all" %}
+                                {% if enquiry_count == 1 %}
+                                    <strong>{{ contact.full_name }}</strong>
+                                    <small>{% include "leads/_contact_details.html" %}</small>
+                                {% endif %}
+                            {% else %}
+                                <a href="{% url 'leads:lead_detail' lead.pk %}" up-on-dismissed="up.reload('.lead-page')">View enquiry</a>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <strong>{% if active_tab == "all" %}
+                                <a class="lead-trip-link" href="{% url 'leads:lead_detail' lead.pk %}"
+                                   aria-label="{{ lead.trip.name }} enquiry for {{ contact.full_name }}"
+                                   up-on-dismissed="up.reload('.lead-page')">{{ lead.trip.name }}</a>
+                            {% else %}{{ lead.trip.name }}{% endif %}</strong>
+                            <small>{{ lead.get_source_display }}</small>
+                        </td>
                         <td><span class="lead-badge status-{{ lead.status|lower }}">{{ lead.get_status_display }}</span></td>
                         <td>{{ lead.get_interest_level_display }}</td>
                         <td>{{ lead.assigned_to|default:"Unassigned" }}</td>
@@ -102,10 +137,11 @@
                         </td>
                     </tr>
                     {% endfor %}
-                {% empty %}
-                    <tr><td colspan="7">No leads found.</td></tr>
-                {% endfor %}
-            </tbody>
+                </tbody>
+                {% endwith %}
+            {% empty %}
+                <tbody><tr><td colspan="7">No leads found.</td></tr></tbody>
+            {% endfor %}
         </table>
     </div>
     {% if is_paginated %}

@@ -27,6 +27,15 @@
             if (error.name !== 'AbortError') form.requestSubmit();
         }
     }
+    document.addEventListener('click', event => {
+        const toggle = event.target.closest('[data-lead-toggle]');
+        if (!toggle) return;
+        const expanded = toggle.getAttribute('aria-expanded') === 'true';
+        toggle.setAttribute('aria-expanded', String(!expanded));
+        for (const row of toggle.closest('tbody').querySelectorAll('[data-lead-group-row]')) {
+            row.hidden = expanded;
+        }
+    });
     document.addEventListener('input', event => {
         const form = event.target.closest('.lead-filters');
         if (!form || event.target.type !== 'search' || event.isComposing) return;
