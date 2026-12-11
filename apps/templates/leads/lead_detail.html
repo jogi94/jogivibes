@@ -92,6 +92,15 @@
                         {{ lead.contact.phone_number }}
                         {% if phone_is_verified %}<span class="verification-state is-verified">Verified</span>{% endif %}
                     </dd>
+                    {% if can_manage_lead %}
+                    <dd>
+                        <a class="lead-inline-action" href="{% url 'leads:lead_change_phone' lead.pk %}"
+                           up-layer="new" up-mode="drawer" up-position="right" up-size="medium"
+                           up-target=".crm-action" up-class="crm-action-layer"
+                           up-dismissable="key outside" up-history="false"
+                           up-on-accepted="up.reload('.lead-detail-page')">Change phone number</a>
+                    </dd>
+                    {% endif %}
                     {% if not phone_is_verified %}<dt>Phone verification</dt>{% endif %}
                     {% if not phone_is_verified %}
                     <dd><span class="verification-state is-unverified">Unverified</span></dd>

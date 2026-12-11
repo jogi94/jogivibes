@@ -1,0 +1,29 @@
+{% extends "leads/drawers/base.html" %}
+
+{% block action_title %}Change phone number{% endblock %}
+{% block action_icon %}ti-phone{% endblock %}
+{% block action_description %}The new number applies to all enquiries for this traveller and will require verification.{% endblock %}
+
+{% block action_content %}
+    {% if saved %}
+        <p class="crm-action__notice" role="status">Phone number changed. The new number is unverified.</p>
+        <div class="crm-action__actions">
+            {% include "leads/drawers/return_link.html" with label="Done" %}
+        </div>
+    {% else %}
+        <dl class="crm-action__summary">
+            <dt class="crm-action__muted">Current phone number</dt>
+            <dd class="crm-action__meta">{{ lead.contact.phone_number }}</dd>
+        </dl>
+        <form class="crm-action__form" method="post" action="{% url 'leads:lead_change_phone' lead.pk %}"
+              up-submit up-layer="current" up-target=".crm-action"
+              up-fail-target=".crm-action" up-history="false" up-disable>
+            {% csrf_token %}
+            {% include "leads/drawers/fields.html" %}
+            <div class="crm-action__actions">
+                {% include "leads/drawers/return_link.html" with label="Cancel" %}
+                <button class="crm-action__button" type="submit">Save phone number</button>
+            </div>
+        </form>
+    {% endif %}
+{% endblock %}

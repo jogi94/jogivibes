@@ -34,8 +34,10 @@ from apps.leads.forms import (
     LeadReassignmentForm,
     LeadOfferForm,
     LeadStatusForm,
+    LeadPhoneChangeForm,
 )
 from apps.leads.services import (
+    change_contact_phone,
     create_website_enquiry,
     record_lead_interaction,
     change_lead_status,
@@ -515,6 +517,32 @@ class LeadContactVerificationView(LoginRequiredMixin, View):
             messages.error(request, "Choose a valid contact detail to verify.")
 
         return redirect("leads:lead_detail", pk=lead.pk)
+
+
+class LeadPhoneChangeView(LoginRequiredMixin, View):
+    template_name = "leads/drawers/change_phone.html"
+
+    def get(self, request, pk):
+        if not is_crm_admin(request.user):
+            raise Http404
+        lead = get_accessible_lead(request.user, pk)
+        return render(request, self.template_name, {"lead": lead, "form": LeadPhoneChangeForm()})
+
+    def post(self, request, pk):
+        if not is_crm_admin(request.user):
+            raise Http404
+        lead = get_accessible_lead(request.user, pk)
+        form = LeadPhoneChangeForm(request.POST)
+        if form.is_valid():
+            try:
+                lead = change_contact_phone(user=request.user, lead_id=pk, **form.cleaned_data)
+            except ValidationError as error:
+                form.add_error(None, error)
+            else:
+                return accept_saved_drawer(render(request, self.template_name, {
+                    "lead": lead, "saved": True,
+                }))
+        return render(request, self.template_name, {"lead": lead, "form": form}, status=400)
 
 
 class LeadDrawerView(LoginRequiredMixin, View):

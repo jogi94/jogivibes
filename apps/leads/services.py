@@ -1,6 +1,7 @@
 from django.core.exceptions import ValidationError
-from django.db import connection, transaction
-from apps.leads.enums import LeadStatus, CampaignStatus
+from django.db import IntegrityError, connection, transaction
+from apps.leads.enums import (LeadStatus, CampaignStatus, ContactResult,
+                             InteractionChannel, InteractionType)
 from apps.leads.models import Lead, LeadStatusHistory, LeadInteraction, Contact, Campaign, LeadPhoneOTP
 from apps.leads.permissions import is_crm_admin, get_accessible_lead
 from django.core.exceptions import PermissionDenied
@@ -448,6 +449,48 @@ def verify_lead_phone_otp(*, user, lead, phone_number, code):
         expires_at__gt=now,
     ).update(**updates)
     return valid and changed == 1
+
+
+@transaction.atomic
+def change_contact_phone(*, user, lead_id, phone_number, reason):
+    if not is_crm_admin(user):
+        raise PermissionDenied
+    lead = get_accessible_lead(user, lead_id)
+    contact = Contact.objects.select_for_update().get(pk=lead.contact_id)
+    phone_number = normalize_phone_number(phone_number)
+    reason = reason.strip()
+    if not reason:
+        raise ValidationError({"reason": "Enter a reason for changing the phone number."})
+    if phone_number == contact.phone_number:
+        raise ValidationError({"phone_number": "Enter a different phone number."})
+
+    conflicts = Contact.objects.filter(phone_number=phone_number).exclude(pk=contact.pk)
+    duplicate_error = {"phone_number": "This phone number is already used by another contact."}
+    if conflicts.exists():
+        raise ValidationError(duplicate_error)
+
+    old_phone = contact.phone_number
+    contact.phone_number = phone_number
+    try:
+        with transaction.atomic():
+            # Contact.save clears verification for every enquiry sharing this contact.
+            contact.save(update_fields=["phone_number", "modified"])
+    except IntegrityError:
+        if conflicts.exists():
+            raise ValidationError(duplicate_error) from None
+        raise
+
+    LeadInteraction.objects.create(
+        lead=lead,
+        interaction_date=timezone.now(),
+        channel=InteractionChannel.OTHER,
+        interaction_type=InteractionType.OTHER,
+        contact_result=ContactResult.OTHER,
+        summary=f"Phone number changed from {old_phone} to {phone_number}.\nReason: {reason}",
+        created_by=user,
+    )
+    lead.contact = contact
+    return lead
 
 
 def enquiry_contact(*, full_name, phone_number, email, city):

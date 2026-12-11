@@ -287,6 +287,15 @@ class EnquiryPhoneUpdateForm(forms.Form):
 
 
 
+class LeadPhoneChangeForm(EnquiryPhoneUpdateForm):
+    phone_number = forms.CharField(
+        max_length=32,
+        label="New phone number",
+        widget=forms.TextInput(attrs={"type": "tel", "autocomplete": "tel"}),
+    )
+    reason = forms.CharField(max_length=500, widget=forms.Textarea(attrs={"rows": 3}))
+
+
 class LeadStatusForm(forms.Form):
     status = forms.ChoiceField(choices=LeadStatus.choices, label="Lead Status")
     reason = forms.CharField(
