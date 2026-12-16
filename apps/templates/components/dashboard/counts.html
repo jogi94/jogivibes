@@ -1,0 +1,22 @@
+<section class="lead-summary" aria-label="Lead counts">
+    <a href="{% url 'leads:lead_list' %}">
+        <i class="ti ti-users" aria-hidden="true"></i>
+        <span>Total Leads</span>
+        <strong>{{ lead_counts.total }}</strong>
+    </a>
+    <a href="{% url 'leads:lead_list' %}?tab=due">
+        <i class="ti ti-calendar-time" aria-hidden="true"></i>
+        <span>Due Leads</span>
+        <strong>{{ lead_counts.due }}</strong>
+    </a>
+    <a href="{% url 'leads:lead_list' %}?tab=new_today">
+        <i class="ti ti-user-plus" aria-hidden="true"></i>
+        <span>New Leads Today</span>
+        <strong>{{ lead_counts.new_today }}</strong>
+    </a>
+    <a href="{% url 'leads:lead_list' %}?tab=unassigned">
+        <i class="ti ti-user-question" aria-hidden="true"></i>
+        <span>Unassigned Leads</span>
+        <strong>{{ lead_counts.unassigned }}</strong>
+    </a>
+</section>

@@ -189,7 +189,9 @@ class WebsiteEnquiryView(FormView):
                 form.add_error(None, "Please wait a minute before sending another enquiry.")
                 return self.form_invalid(form)
         try:
-            lead = create_website_enquiry(data=data, link=link)
+            lead = create_website_enquiry(
+                data=data, link=link, callback_contact_id=self.request.session.get("new_callback_contact"),
+            )
         except ValidationError as error:
             if hasattr(error, "error_dict"):
                 for field, errors in error.error_dict.items():
@@ -323,7 +325,7 @@ class LeadListView(LoginRequiredMixin, ListView):
         tab = self.request.GET.get("tab")
         if tab in ("due", "today"):
             return "due"
-        return "unassigned" if tab == "unassigned" else "all"
+        return tab if tab in ("unassigned", "new_today") else "all"
 
     def get_filtered_leads(self):
         queryset = get_accessible_leads(self.request.user).select_related(
@@ -338,8 +340,20 @@ class LeadListView(LoginRequiredMixin, ListView):
         tab = self.get_active_tab()
         if tab == "due":
             queryset = queryset.filter(next_follow_up_date__lte=timezone.localdate())
+        elif tab == "new_today":
+            queryset = queryset.filter(created__date=timezone.localdate())
         elif tab == "unassigned":
             queryset = queryset.filter(assigned_to__isnull=True)
+
+        source = self.request.GET.get("source")
+        if source in dict(Lead._meta.get_field("source").choices):
+            queryset = queryset.filter(source=source)
+        created = self.request.GET.get("created")
+        if created:
+            try:
+                queryset = queryset.filter(created__date=date.fromisoformat(created))
+            except ValueError:
+                pass
 
         follow_up = self.request.GET.get("follow_up")
         if follow_up:
@@ -413,6 +427,9 @@ class LeadListView(LoginRequiredMixin, ListView):
         context["follow_up"] = self.request.GET.get("follow_up", "")
         context["can_manage_lead"] = is_crm_admin(self.request.user)
         context["search_query"] = self.request.GET.get("q", "")
+        context["selected_source"] = self.request.GET.get("source", "")
+        context["source_choices"] = Lead._meta.get_field("source").choices
+        context["created_date"] = self.request.GET.get("created", "")
         context["selected_status"] = self.request.GET.get("status", "")
         context["selected_trip"] = self.request.GET.get("trip", "")
         context["selected_month"] = self.request.GET.get("month", "")
@@ -466,6 +483,7 @@ class LeadDetailView(LoginRequiredMixin, DetailView):
         )
         context["can_manage_offer"] = (
             context["can_manage_lead"]
+            and self.object.trip_id is not None
             and "annapurna base camp" in self.object.trip.name.casefold()
         )
         context["interaction_form"] = LeadInteractionForm()
@@ -638,6 +656,8 @@ class LeadTransactionsDrawerView(LeadDrawerView):
 
 class LeadShareTripDrawerView(LeadDrawerView):
     def get(self, request, pk):
+        if not self.lead.trip_id:
+            raise Http404
         link = EnquiryLink.objects.filter(
             trip=self.lead.trip,
             created_by=request.user,

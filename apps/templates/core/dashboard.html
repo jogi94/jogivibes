@@ -1,0 +1,116 @@
+{% extends "layouts/dashboard.html" %}
+{% load static %}
+{% block styles %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'core/css/overview.css' %}">
+{% endblock %}
+{% block dashboard_content %}
+{% url "leads:lead_list" as directory %}
+<div class="overview">
+    <header class="ov-heading">
+        <div><h1 class="dashboard-title">Dashboard</h1>
+            <p>Welcome, {{ request.user.get_full_name|default:request.user.get_username }}!</p>
+        </div>
+        <time datetime="{{ today|date:'Y-m-d' }}"><i class="ti ti-calendar"></i> {{ today|date:"j M Y" }} · IST</time>
+    </header>
+    {% include "components/dashboard/counts.html" %}
+    <div class="ov-panels">
+        <section class="ov-panel">
+            <header><h2>Follow-ups due</h2><a href="{{ directory }}?tab=due">View all ↗</a></header>
+            {% if followups %}
+            <div class="ov-follow ov-labels"><span>Traveller</span><span>Trip</span><span>Due</span><span>Actions</span></div>
+            {% for lead in followups %}
+            <div class="ov-follow">
+                <a class="ov-person" href="{% url 'leads:lead_detail' lead.pk %}">
+                    <span class="ov-avatar" aria-hidden="true">{{ lead.contact.full_name|first|upper }}</span>
+                    <b>{{ lead.contact.full_name }}</b>
+                </a>
+                <span class="ov-trip">{{ lead.trip_label }}</span>
+                <span class="ov-date{% if lead.days_overdue %} late{% endif %}" title="{{ lead.next_follow_up_date|date:'j M Y' }}">
+                    {% if lead.days_overdue %}{{ lead.days_overdue }} day{{ lead.days_overdue|pluralize }} overdue{% else %}Today{% endif %}
+                </span>
+                <div class="ov-actions">
+                    <a href="tel:{{ lead.contact.phone_number }}" aria-label="Call {{ lead.contact.full_name }}" title="Call"><i class="ti ti-phone"></i></a>
+                    <a href="https://wa.me/{{ lead.contact.phone_number|cut:'+' }}" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp {{ lead.contact.full_name }}" title="WhatsApp"><i class="ti ti-brand-whatsapp"></i></a>
+                    <a href="{% url 'leads:lead_interaction_drawer' lead.pk %}" up-layer="new" up-mode="drawer"
+                       up-position="right" up-size="large" up-target=".crm-action" up-class="crm-action-layer"
+                       up-dismissable="key outside" up-history="false" up-on-accepted="up.reload('.overview')"
+                       aria-label="Record interaction with {{ lead.contact.full_name }}" title="Record interaction"><i class="ti ti-plus"></i></a>
+                </div>
+            </div>
+            {% endfor %}
+            {% else %}<p class="ov-empty">No follow-ups due today or overdue.</p>{% endif %}
+        </section>
+        <section class="ov-panel">
+            <header><h2>Recent enquiries</h2><a href="{{ directory }}">View all ↗</a></header>
+            {% for lead in recent %}
+            <a class="ov-person ov-recent" href="{% url 'leads:lead_detail' lead.pk %}">
+                <span class="ov-avatar" aria-hidden="true">{{ lead.contact.full_name|first|upper }}</span>
+                <span><b>{{ lead.contact.full_name }}</b><small>{{ lead.trip_label }}</small></span>
+                <time datetime="{{ lead.created|date:'c' }}" title="{{ lead.created|date:'j M Y, g:i A' }} IST">{% if lead.created|date:"Y-m-d" == today|date:"Y-m-d" %}{{ lead.created|date:"g:i A" }}{% else %}{{ lead.created|date:"j M Y" }}{% endif %}</time>
+            </a>
+            {% empty %}<p class="ov-empty">No enquiries yet.</p>{% endfor %}
+        </section>
+        <section class="ov-panel" id="lead-trends">
+            <header><h2>Lead trends</h2>
+                <details class="ov-period">
+                    <summary>Last {{ trend.days }} days <i class="ti ti-chevron-down"></i></summary>
+                    <div><a href="?days=7#lead-trends">Last 7 days</a><a href="?days=30#lead-trends">Last 30 days</a></div>
+                </details>
+            </header>
+            <div class="ov-scroll">
+                <div class="ov-plot days-{{ trend.days }}">
+                    {% for tick in trend.ticks %}<div class="ov-gridline"><span>{{ tick }}</span></div>{% endfor %}
+                    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                        <defs><linearGradient id="trend-fill" x1="0" x2="0" y1="0" y2="1">
+                            <stop stop-color="#368aff" stop-opacity=".32"/><stop offset="1" stop-color="#368aff" stop-opacity=".03"/>
+                        </linearGradient></defs>
+                        <polygon points="0,100 {% for p in trend.points %}{{ p.x }},{{ p.y }} {% endfor %}100,100" fill="url(#trend-fill)"/>
+                        <polyline points="{% for p in trend.points %}{{ p.x }},{{ p.y }} {% endfor %}" fill="none" stroke="#2071ff" stroke-width="3" vector-effect="non-scaling-stroke"/>
+                    </svg>
+                    {% for p in trend.points %}
+                    <a class="ov-point" style="left:{{ p.x }}%;top:{{ p.y }}%" href="{{ directory }}?created={{ p.day|date:'Y-m-d' }}"
+                       aria-label="{{ p.day|date:'j M Y' }} · {{ p.amount }} leads" title="{{ p.day|date:'j M' }} · {{ p.amount }} leads"><b>{{ p.amount }}</b></a>
+                    {% if p.label %}<span class="ov-day" style="left:{{ p.x }}%">{{ p.day|date:"j M" }}</span>{% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+        </section>
+        <section class="ov-panel">
+            <header><h2>Lead sources</h2></header>
+            <div class="ov-sources">
+                <div class="ov-ring">
+                    <svg viewBox="0 0 100 100" aria-hidden="true">
+                        <circle cx="50" cy="50" r="40" stroke="#eef2f8"/>
+                        {% for source in sources %}
+                        <circle cx="50" cy="50" r="40" pathLength="100" stroke="{{ source.color }}" stroke-dasharray="{{ source.share }} 100" stroke-dashoffset="{{ source.offset }}"/>
+                        {% endfor %}
+                    </svg>
+                    <a href="{{ directory }}"><strong>{{ lead_counts.total }}</strong> Leads</a>
+                </div>
+                <div class="ov-legend">
+                {% for source in sources %}
+                    <a href="{{ directory }}?source={{ source.source|urlencode }}"><i style="background:{{ source.color }}"></i>{{ source.label }}<b>{{ source.amount }}</b></a>
+                {% empty %}No sources yet.{% endfor %}
+                </div>
+            </div>
+        </section>
+        <section class="ov-panel">
+            <header><h2>Most enquired treks</h2></header>
+            {% for trek in treks %}
+            <a class="ov-trek" href="{{ directory }}?trip={{ trek.trip_id }}">
+                <span>{{ trek.trip__name }}</span><span class="ov-bar"><i style="width:{% widthratio trek.amount treks.0.amount 100 %}%"></i></span><b>{{ trek.amount }}</b>
+            </a>
+            {% empty %}<p class="ov-empty">No trekking enquiries yet.</p>{% endfor %}
+        </section>
+        <section class="ov-panel">
+            <header><h2>Conversion rate</h2></header>
+            <a class="ov-conversion" href="{{ directory }}?status=CONVERTED">
+                <strong>{{ conversion|floatformat:1 }}%</strong>
+                <span>{{ converted }} of {{ lead_counts.total }} leads converted</span>
+                <span class="ov-bar"><i style="width:{{ conversion }}%"></i></span>
+            </a>
+        </section>
+    </div>
+</div>
+{% endblock %}

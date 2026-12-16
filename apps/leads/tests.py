@@ -259,7 +259,11 @@ class PublicEnquiryTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.context["contact_groups"]), 1)
         self.assertEqual(len(response.context["contact_groups"][0].visible_leads), 2)
-        self.assertContains(response, "2 trip enquiries shown")
+        group = response.context["contact_groups"][0]
+        self.assertContains(response, f'aria-label="2 enquiries for {group.full_name}"', count=1)
+        self.assertContains(response, 'class="lead-group-enquiry"', count=2)
+        for lead in group.visible_leads:
+            self.assertContains(response, f'id="enquiry-{lead.pk}"', count=1)
 
     @patch("apps.leads.views.send_verification_email")
     def test_lead_detail_links_to_other_enquiries_for_same_contact(self, send_email):
