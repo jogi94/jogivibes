@@ -94,3 +94,46 @@ class ItineraryWorkflowTests(TestCase):
         self.assertEqual(self.client.post(url, {**data, "action": "publish"}).status_code, 302)
         self.route.refresh_from_db()
         self.assertEqual(self.route.published_days[0]["title"], "Summit")
+
+
+class DepartureDeleteTests(TestCase):
+    def setUp(self):
+        destination = Destination.objects.create(name="Nepal", slug="nepal", country="Nepal")
+        self.trip = Trip.objects.create(name="Base Camp", slug="base-camp", destination=destination, duration_days=4)
+        self.anchor = timezone.localdate() + timedelta(days=30)
+        self.user = get_user_model().objects.create_superuser("+919876543219")
+        self.client.force_login(self.user)
+        self.departure = TripSchedule.objects.create(trip=self.trip, joining_point="Delhi", start_date=self.anchor, end_date=self.anchor + timedelta(days=4))
+        self.url = reverse("trips:departure_delete", args=[self.trip.slug, self.departure.pk])
+
+    def test_confirmation_and_unpoly_delete(self):
+        self.assertContains(self.client.get(self.url), "Delete departure?")
+        self.assertTrue(TripSchedule.objects.filter(pk=self.departure.pk).exists())
+        response = self.client.post(self.url, HTTP_X_UP_TARGET=".departure-delete-dialog")
+        self.assertEqual(response["X-Up-Accept-Layer"], "null")
+        self.assertFalse(TripSchedule.objects.filter(pk=self.departure.pk).exists())
+
+    def test_enquiry_prevents_deletion(self):
+        contact = Contact.objects.create(full_name="Visitor", phone_number="+919999999991")
+        lead = Lead.objects.create(contact=contact, trip=self.trip, preferred_schedule=self.departure)
+        response = self.client.post(self.url)
+        self.assertContains(response, "linked to enquiries")
+        lead.refresh_from_db()
+        self.assertEqual(lead.preferred_schedule_id, self.departure.pk)
+
+    def test_linked_hold_prevents_deletion(self):
+        from apps.bookings.models import BookingHold
+        BookingHold.objects.create(trip_schedule=self.departure, quantity=1,
+                                   expires_at=timezone.now(), created_by=self.user)
+        response = self.client.post(self.url)
+        self.assertContains(response, "linked bookings or other records")
+        self.assertTrue(TripSchedule.objects.filter(pk=self.departure.pk).exists())
+
+    def test_permissions_and_wrong_trip(self):
+        self.user.is_superuser = False
+        self.user.save()
+        self.assertEqual(self.client.post(self.url).status_code, 403)
+        self.user.is_superuser = True
+        self.user.save()
+        other = Trip.objects.create(name="Other", slug="other", destination=self.trip.destination, duration_days=1)
+        self.assertEqual(self.client.post(reverse("trips:departure_delete", args=[other.slug, self.departure.pk])).status_code, 404)

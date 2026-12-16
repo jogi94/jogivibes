@@ -188,3 +188,11 @@
     .itinerary-bottom-actions .itinerary-button { display: inline-flex; }
     .trip-summary-stats { justify-content: flex-start; }
 }
+
+.departure-delete { color: #a32e2e; font-size: .75rem; font-weight: 700; text-decoration: none; }
+.departure-delete:hover { text-decoration: underline; }
+.departure-delete-dialog { padding: 1.5rem; color: #1d382e; }
+.departure-delete-dialog h1 { font-size: 1.45rem; }
+.departure-delete-dialog [role="alert"] { color: #a32e2e; font-weight: 700; }
+.departure-delete-dialog form { display: flex; gap: 1rem; align-items: center; margin-top: 1.5rem; }
+.departure-delete-dialog button { padding: .65rem 1rem; border: 0; border-radius: .5rem; background: #a32e2e; color: white; cursor: pointer; }

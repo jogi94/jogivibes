@@ -1,0 +1,14 @@
+{% extends "trips/editor_base.html" %}
+{% block editor %}
+<section class="departure-delete-dialog" aria-labelledby="departure-delete-title">
+    <h1 id="departure-delete-title">Delete departure?</h1>
+    <p>Delete the {{ departure.joining_point|default:"departure" }} departure on {{ departure.start_date|date:"M j, Y" }} for {{ trip.name }}? This cannot be undone.</p>
+    <p>Save any itinerary changes before continuing; the page will reload after deletion.</p>
+    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+    <form action="{% url 'trips:departure_delete' trip.slug departure.pk %}" method="post" up-submit up-layer="current" up-target=".departure-delete-dialog" up-history="false">
+        {% csrf_token %}
+        <a href="{% url 'trips:itinerary_edit' trip.slug %}" up-dismiss>Cancel</a>
+        <button type="submit">Delete departure</button>
+    </form>
+</section>
+{% endblock %}

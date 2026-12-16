@@ -51,6 +51,7 @@
                             <span>{{ item.start_date|date:"M j, Y" }}</span>
                         </div>
                         <span class="departure-status"><i aria-hidden="true"></i>{{ item.get_status_display }}</span>
+                        {% if perms.bookings.delete_tripschedule %}<a class="departure-delete" href="{% url 'trips:departure_delete' trip.slug item.pk %}" aria-label="Delete {{ item.joining_point }} departure on {{ item.start_date|date:'M j, Y' }}" up-layer="new" up-mode="modal" up-size="small" up-target=".departure-delete-dialog" up-history="false" up-on-accepted="window.location.reload()">Delete</a>{% endif %}
                         {% if perms.bookings.change_tripschedule %}<a class="departure-edit" href="{% url 'trips:departure_edit' trip.slug item.pk %}" aria-label="Edit {{ item.joining_point }} departure">Edit</a>{% endif %}
                     </article>
                     {% empty %}

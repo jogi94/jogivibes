@@ -24,6 +24,7 @@ urlpatterns = [
     path("<slug:slug>/packages/<int:package_pk>/items/", package_views.edit_package_items, name="package_items"),
     path("<slug:slug>/itinerary/edit/", itinerary_views.edit_itinerary, name="itinerary_edit"),
     path("<slug:slug>/departures/new/", itinerary_views.departure, name="departure_add"),
+    path("<slug:slug>/departures/<int:pk>/delete/", itinerary_views.delete_departure, name="departure_delete"),
     path("<slug:slug>/departures/<int:pk>/", itinerary_views.departure, name="departure_edit"),
     path("<slug:slug>/itinerary/download/", itinerary_views.download_itinerary, name="itinerary_download"),
     path("", TripListView.as_view(), name="list"),

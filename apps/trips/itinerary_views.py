@@ -2,8 +2,9 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models.deletion import ProtectedError
 from django.db.models import F
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
@@ -137,6 +138,38 @@ def departure(request, slug, pk=None):
         return redirect("trips:itinerary_edit", slug=slug) if request.user.has_perm("trips.change_trip") else redirect("dashboard")
     return render(request, "trips/departure_form.html", {"form": form, "trip": trip})
 
+
+
+@login_required
+@permission_required("bookings.delete_tripschedule", raise_exception=True)
+def delete_departure(request, slug, pk):
+    require_staff(request.user)
+    trip = get_object_or_404(Trip, slug=slug)
+    schedule = get_object_or_404(trip.schedules, pk=pk)
+    if request.method not in ("GET", "POST"):
+        from django.http import HttpResponseNotAllowed
+        return HttpResponseNotAllowed(["GET", "POST"])
+    error = ""
+    if request.method == "POST":
+        try:
+            with transaction.atomic():
+                schedule = get_object_or_404(trip.schedules.select_for_update(), pk=pk)
+                if schedule.preferred_leads.exists():
+                    error = "This departure is linked to enquiries and cannot be deleted."
+                else:
+                    schedule.delete()
+        except ProtectedError:
+            error = "This departure has linked bookings or other records and cannot be deleted."
+        if not error:
+            messages.success(request, "Departure deleted.")
+            if request.headers.get("X-Up-Target"):
+                response = HttpResponse("")
+                response["X-Up-Accept-Layer"] = "null"
+                return response
+            return redirect("trips:itinerary_edit", slug=slug)
+    return render(request, "trips/departure_confirm_delete.html", {
+        "trip": trip, "departure": schedule, "error": error,
+    })
 
 def verified_itinerary_lead(request, trip_id=None):
     grants = {request.session.get("itinerary_verified_lead"): request.session.get("itinerary_verified_email"),
