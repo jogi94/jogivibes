@@ -101,12 +101,23 @@ document.addEventListener('DOMContentLoaded', () => {
     const dialog = document.getElementById('trip-booking-dialog');
     const booking = document.getElementById('trip-enquiry');
     if (!triggers.length || !dialog || !booking || typeof dialog.showModal !== 'function') return;
-    const close = dialog.querySelector('.trip-booking-dialog-close');
     const message = document.getElementById('trip-itinerary-message');
     const joiningPoint = document.getElementById('id_joining_point');
     const month = document.getElementById('id_preferred_departure_month');
     const schedule = document.getElementById('id_preferred_schedule');
-    if (!close) return;
+    const intentField = dialog.querySelector('[name="booking_intent"]');
+    const setIntent = intent => {
+        const download = intent === 'itinerary';
+        intentField.value = intent;
+        dialog.querySelector('#trip-booking-title').textContent = download
+            ? 'Fill Form To Download Itinerary' : 'Book Your Trip';
+        dialog.querySelector('button[type="submit"]').textContent = download
+            ? 'GET ITINERARY' : 'SEND ENQUIRY';
+        dialog.querySelector('[data-booking-description]').hidden = download;
+        message.textContent = download
+            ? 'Verify your email to unlock the itinerary.'
+            : 'We’ll confirm availability after you send your details.';
+    };
     let lastTrigger = triggers[0];
     const preselectDeparture = trigger => {
         if (!trigger.dataset.bookSchedule || !joiningPoint || !month || !schedule) return;
@@ -120,13 +131,10 @@ document.addEventListener('DOMContentLoaded', () => {
         trigger.addEventListener('click', event => {
             try {
                 const intent = trigger.dataset.bookingIntent || (trigger.dataset.bookSchedule ? 'booking' : 'itinerary');
-                if (message) {
-                    message.textContent = intent === 'booking'
-                        ? 'We’ll confirm availability after you send your details.'
-                        : 'Fill in this form and verify your email to download the itinerary.';
-                }
+                setIntent(intent);
                 preselectDeparture(trigger);
                 dialog.showModal();
+                dialog.scrollTop = 0;
                 lastTrigger = trigger;
                 event.preventDefault();
             } catch (_) {
@@ -134,11 +142,18 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     });
-    close.addEventListener('click', () => dialog.close());
+    dialog.querySelector('.trip-booking-cancel').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', event => {
+        if (event.target !== dialog) return;
+        const { left, right, top, bottom } = dialog.getBoundingClientRect();
+        if (event.clientX < left || event.clientX > right ||
+            event.clientY < top || event.clientY > bottom) dialog.close();
+    });
     dialog.addEventListener('close', () => {
         lastTrigger.focus({ preventScroll: true });
     });
     if (dialog.dataset.hasErrors === 'true') {
+        setIntent(intentField.value);
         try { dialog.showModal(); } catch (_) { dialog.setAttribute('open', ''); }
     }
 });

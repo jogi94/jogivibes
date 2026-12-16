@@ -48,16 +48,23 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 .enquiry-brand {
     color: inherit;
-    font: 700 20px Georgia, serif;
+    font: 700 clamp(32px, 4vw, 58px) Georgia, serif;
     text-decoration: none;
 }
 
 .enquiry-brand:hover { text-decoration: underline; }
 .enquiry-brand:focus-visible { outline-color: currentColor; }
 
+.enquiry-tagline {
+    margin-top: 10px;
+    font-size: clamp(11px, 1vw, 14px);
+    font-weight: 700;
+    letter-spacing: .18em;
+}
+
 .enquiry h1 {
-    margin: .28em 0 0;
-    font: 500 clamp(32px, 4.6vw, 64px) / 1.05 Georgia, serif;
+    margin: 0 0 14px;
+    font: 500 clamp(32px, 4vw, 48px) / 1.05 Georgia, serif;
     letter-spacing: -.035em;
 }
 

@@ -3,7 +3,7 @@
 
 {% block title %}{{ trip.name }}{% endblock %}
 {% block styles %}
-<link href="{% static 'core/css/trip_detail.css' %}?v=12" rel="stylesheet">
+<link href="{% static 'core/css/trip_detail.css' %}?v=15" rel="stylesheet">
 <link href="{% static 'core/css/enquiry-form.css' %}" rel="stylesheet">
 
 <style>
@@ -68,7 +68,7 @@
         information ↗</a></aside>{% endif %}
 {% if has_downloadable_itinerary %}
 <section class="field-body"><h2>Trip itinerary</h2>
-    {% if can_download %}<a class="field-button" href="{{ itinerary_download_url }}">Download itinerary</a>
+    {% if can_download %}<a class="field-button" href="{{ itinerary_download_url }}">Download Itinerary</a>
     {% else %}<p>Send an enquiry for this trip and verify your email to download the itinerary.</p><a
             class="field-button" href="#trip-enquiry">Get itinerary</a>{% endif %}
 </section>{% endif %}

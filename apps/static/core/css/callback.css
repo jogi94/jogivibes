@@ -19,7 +19,6 @@ html:has(#callback[open]) { overflow: hidden; }
 .cb-art { background: center / cover; }
 .cb-body { position: relative; padding: clamp(24px, 3vw, 42px); }
 #callback button { cursor: pointer; color: inherit; background: transparent; border: none; }
-#callback .cb-close { position: absolute; top: 6px; right: 8px; width: 44px; height: 44px; font: 32px/1 Arial; }
 .cb-kicker { display: flex; align-items: center; gap: 16px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .2em; }
 .cb-kicker::after { content: ""; width: 65px; height: 2px; background: #c98c21; }
 #callback h2 { font: bold clamp(38px, 5vw, 64px)/1.1 Georgia, serif; letter-spacing: -.045em; margin: 8px 0 22px; }

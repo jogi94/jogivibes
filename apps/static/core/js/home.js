@@ -1,6 +1,13 @@
 document.addEventListener("DOMContentLoaded", () => {
     const hero = document.querySelector(".hero-section");
     if (!hero) return;
+    const scrollLink = hero.querySelector(".hero-scroll");
+    function updateScrollLink() {
+        scrollLink.hidden = window.scrollY > 0;
+    }
+    window.addEventListener("scroll", updateScrollLink, { passive: true });
+    updateScrollLink();
+
     const copy = hero.querySelector(".hero-copy");
     const cards = [...hero.querySelectorAll(".hero-trip-card")];
     const dots = [...hero.querySelectorAll("button.indicator-dot")];
@@ -52,6 +59,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
     let timer;
     let movement;
+    let heldPointer = null;
 
     function advance() {
         if (document.hidden || !hero.isConnected || movement) return;
@@ -71,7 +79,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function scheduleRotation() {
         clearInterval(timer);
-        if (cards.length && !reducedMotion.matches) {
+        if (heldPointer === null && cards.length && !reducedMotion.matches) {
             timer = setInterval(advance, 2000);
         }
     }
@@ -82,6 +90,24 @@ document.addEventListener("DOMContentLoaded", () => {
         show(index);
         scheduleRotation();
     }
+
+    hero.addEventListener("pointerdown", event => {
+        if (!event.isPrimary || event.button !== 0 || event.target.closest(".hero-trip-card")) return;
+        heldPointer = event.pointerId;
+        clearInterval(timer);
+        // Cancel a pending automatic slide swap as well as the next rotation.
+        if (movement) choose(active);
+    });
+
+    function resumeRotation(event) {
+        if (heldPointer === null || (event.type !== "blur" && event.pointerId !== heldPointer)) return;
+        heldPointer = null;
+        scheduleRotation();
+    }
+
+    window.addEventListener("pointerup", resumeRotation, true);
+    window.addEventListener("pointercancel", resumeRotation, true);
+    window.addEventListener("blur", resumeRotation);
 
     cards.forEach((card, i) => card.addEventListener("click", () => choose((active + i + 1) % slides.length)));
     dots.forEach((dot, i) => dot.addEventListener("click", () => choose(i)));

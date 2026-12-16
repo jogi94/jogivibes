@@ -1,10 +1,9 @@
 {% load static %}
 {{ callback_options|json_script:"callback-options" }}
-<dialog id="callback" aria-labelledby="callback-title">
+<dialog id="callback" closedby="any" aria-labelledby="callback-title">
     <div class="cb-layout">
         <div class="cb-art" aria-hidden="true"></div>
         <div class="cb-body">
-            <button type="button" class="cb-close" aria-label="Close enquiry">×</button>
             <div class="cb-kicker">Plan with Jogi Vibes</div>
             <h2 id="callback-title">Where to next?</h2>
             <form method="post" action="{% url 'home' %}">

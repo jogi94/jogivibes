@@ -5,16 +5,17 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Enquiry | Jogi Vibes</title>
-    <link rel="stylesheet" href="{% static 'core/css/enquiry-wizard.css' %}?v=3">
-    <script src="{% static 'core/js/enquiry-wizard.js' %}?v=7" defer></script>
+    <link rel="stylesheet" href="{% static 'core/css/enquiry-wizard.css' %}?v=4">
+    <script src="{% static 'core/js/enquiry-wizard.js' %}?v=8" defer></script>
 </head>
 <body>
     <main class="enquiry">
         <header class="enquiry-art">
             <a class="enquiry-brand" href="{% url 'home' %}">Jogi Vibes</a>
-            <h1>Plan your trip</h1>
+            <span class="enquiry-tagline">GO BEYOND THE TRAIL</span>
         </header>
         <div class="enquiry-main">
+            <h1>Plan your trip</h1>
             {% if not invalid_enquiry_link %}<p class="enquiry-intro">Share your plans and our team will get in touch. Seats are reserved when a booking is confirmed.</p>{% endif %}
             {% if invalid_enquiry_link %}
                 <p role="alert">This link is invalid or no longer available.
@@ -23,7 +24,7 @@
             {% else %}
                 <ol class="enquiry-progress" aria-label="Enquiry steps" data-progress hidden>
                     <li>Trip</li>
-                    <li>Travel plans</li>
+                    <li id="enquiry-plans">Travel plans</li>
                     <li>Contact</li>
                 </ol>
                 <form method="post" autocomplete="off" data-enquiry-wizard data-start-step="{{ wizard_step }}" data-back-url="{{ enquiry_back_url }}" data-back-to-referrer="{{ back_to_referrer|yesno:'true,false' }}"{% if trip_locked %} data-locked-trip="{{ locked_trip.pk }}"{% endif %}>
@@ -44,8 +45,7 @@
                             </fieldset>
                         </section>
                     {% endif %}
-                    <section data-step="2" aria-labelledby="enquiry-plans">
-                        <h2 id="enquiry-plans" tabindex="-1">Travel plans</h2>
+                    <section data-step="2" aria-labelledby="enquiry-plans" tabindex="-1">
                         <div class="enquiry-trip-summary" data-trip-summary{% if not trip_locked %} hidden{% endif %}>
                             <strong data-trip-name>{{ locked_trip.name }}</strong>
                             {% if trip_locked %}
@@ -55,7 +55,6 @@
                         {% if trip_locked %}{{ form.trip.errors }}{% endif %}
                         <fieldset class="enquiry-options">
                             <legend>{{ form.travel_timing.label }}</legend>
-                            <p class="enquiry-date-help" data-date-help hidden></p>
                             {{ form.travel_timing.errors }}
                             <input type="hidden" name="travel_timing" value="">
                             {% for option in form.travel_timing %}

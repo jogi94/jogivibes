@@ -1,5 +1,8 @@
 <form method="post" class="public-enquiry-form" data-flexible-dates>
     {% csrf_token %}
+    {% if booking_dialog %}
+        <input type="hidden" name="booking_intent" value="{% if request.POST.booking_intent == 'itinerary' %}itinerary{% else %}booking{% endif %}">
+    {% endif %}
     {{ form.non_field_errors }}
     {% for field in form %}
         {% if field.is_hidden %}
@@ -24,6 +27,13 @@
             </div>
         {% endif %}
     {% endfor %}
-    <button type="submit">Send enquiry</button>
+    {% if booking_dialog %}
+        <div class="trip-booking-actions">
+            <button type="button" class="trip-booking-cancel">CANCEL</button>
+            <button type="submit">SEND ENQUIRY</button>
+        </div>
+    {% else %}
+        <button type="submit">Send enquiry</button>
+    {% endif %}
     {% if not hide_privacy_note %}<p class="enquiry-privacy-note">We use these details to respond to your enquiry.</p>{% endif %}
 </form>

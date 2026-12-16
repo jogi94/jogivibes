@@ -37,8 +37,7 @@
         update();
         dialog.showModal();
     }
-    setTimeout(open, 4000);
-    dialog.querySelector(".cb-close").onclick = () => dialog.close();
+    setTimeout(open, 6000);
     dialog.addEventListener("click", event => {
         if (event.target === dialog) dialog.close();
     });

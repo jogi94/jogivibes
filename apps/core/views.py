@@ -33,7 +33,7 @@ class HomeView(TemplateView):
         if context["show_events"]:
             events = TripCategory.objects.filter(slug="events").first()
             if events:
-                slides.append(events)
+                slides.insert(0, events)
                 gallery.append(events)
         artwork = {"pilgrimage": "pilgrim", "weekend-trips": "river", "events": "river"}
         for category in slides:

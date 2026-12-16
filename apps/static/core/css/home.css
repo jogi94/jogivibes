@@ -18,6 +18,37 @@
     transition: opacity 400ms ease;
 }
 
+.hero-section .hero-scroll {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 5;
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    font: 600 13px/1.1 system-ui, sans-serif;
+    text-align: center;
+    text-decoration: none;
+    border: 1.5px solid white;
+    border-radius: 50%;
+    color: white;
+    background: rgb(5 32 37 / 55%);
+}
+
+.hero-section .hero-scroll[hidden] { display: none; }
+.hero-scroll:hover, .hero-scroll:focus-visible { background: #004953; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .hero-scroll span { animation: hero-scroll-bounce 1.6s ease-in-out infinite; }
+}
+
+@keyframes hero-scroll-bounce {
+    0%, 100% { transform: translateY(-4px); }
+    50% { transform: translateY(4px); }
+}
+
 .hero-section.is-ready {
     opacity: 1;
     visibility: visible;
@@ -362,7 +393,7 @@
     .hero-section {
         min-height: 0;
         padding-top: 148px;
-        padding-bottom: 30px;
+        padding-bottom: 88px;
     }
 
     .hero-indicator-group {
@@ -437,25 +468,14 @@
         transition-duration: 0.01ms;
     }
 }
+#home-discovery { position: absolute; top: -72px; }
 .home-discovery { position: relative; background: #f7f8f3; color: #17382e; }
 .public-footer__external-arrow { display: none; }
 .home-welcome { min-height: 70vh; padding: 170px 7vw 100px; color: #fff; background: #15392f; }
 .home-welcome h1 { max-width: 780px; font-size: clamp(3rem, 8vw, 6.5rem); line-height: 1; margin: 18px 0; }
 .home-welcome p { font-size: 1.15rem; }
 .home-eyebrow { text-transform: uppercase; letter-spacing: .16em; font-weight: 700; font-size: .75rem !important; }
-.home-section { max-width: 1320px; margin: auto; padding: 96px 6vw; }
-.home-section#featured-trips { position: relative; isolation: isolate; }
-.home-section#featured-trips::before {
-    position: absolute;
-    z-index: -1;
-    top: 0;
-    bottom: 0;
-    left: 50%;
-    width: 100vw;
-    transform: translateX(-50%);
-    background: linear-gradient(rgb(247 248 243 / .28), rgb(247 248 243 / .28)), url("../art/featured-adventures-bg.png") center / cover no-repeat;
-    content: "";
-}
+.home-section { max-width: 1320px; margin: auto; padding: clamp(32px, 4vw, 48px) 6vw 48px; }
 .home-section h2, .home-enquiry h2 { font-size: clamp(2rem, 4vw, 3.6rem); line-height: 1.08; margin: 12px 0; }
 .home-section-heading { display: flex; justify-content: space-between; align-items: end; gap: 24px; margin-bottom: 32px; }
 .home-section-heading a { color: #186b50; font-weight: 700; }
@@ -478,7 +498,7 @@
 @media (max-width: 900px) { .home-trip-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .home-trip-grid { grid-template-columns: minmax(0, 1fr); } .home-trip-card__image, .home-trip-card__image > img, .home-trip-card__image > .home-trip-placeholder { min-height: 340px; height: 340px; } }
 .home-upcoming { border-top: 1px solid #dbe5dc; }.home-destinations { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }.home-destinations span { background: white; border: 1px solid #d9e5db; border-radius: 99px; padding: 10px 16px; }
-.home-gallery { background: #f2eee5; color: #1b3931; padding: clamp(64px, 7vw, 110px) 6vw; }
+.home-gallery { background: #f2eee5; color: #1b3931; padding: clamp(32px, 3.5vw, 55px) 6vw; }
 .home-gallery__inner { max-width: 1180px; margin: 0 auto; }
 .home-gallery__heading { display: flex; align-items: end; justify-content: space-between; gap: 30px; margin-bottom: 36px; }
 .home-gallery__heading h2 { max-width: 700px; margin: 0; font: 500 clamp(2.3rem, 5vw, 4.5rem)/1.05 Georgia, serif; letter-spacing: -.035em; }
@@ -495,7 +515,7 @@
     .home-gallery__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 14px; }
     .home-gallery__item:first-child img { aspect-ratio: 1.7; }
 }
-.home-enquiry { background: #dfeee5; padding: 70px 6vw; display: flex; justify-content: space-between; align-items: center; gap: 24px; }
+.home-enquiry { background: #dfeee5; padding: 35px 6vw; display: flex; justify-content: space-between; align-items: center; gap: 24px; }
 .home-button { display: inline-block; padding: 15px 22px; border-radius: 8px; background: #176b50; color: white; text-decoration: none; font-weight: 700; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
     .hero-section .hero-cta,
@@ -512,7 +532,7 @@
         scale: 1.02;
     }
 }
-@media (max-width: 640px) { .home-section { padding: 65px 6vw; }.home-section-heading, .home-enquiry { align-items: flex-start; flex-direction: column; }.home-welcome { padding-top: 140px; } }
+@media (max-width: 640px) { .home-section { padding-bottom: 32.5px; }.home-section-heading, .home-enquiry { align-items: flex-start; flex-direction: column; }.home-welcome { padding-top: 140px; } }
 
 
 .hero-copy { transition: opacity 180ms ease, translate 180ms ease; }
@@ -568,3 +588,51 @@
     }
     .trek-grid .home-trip-card { scroll-snap-align: start; }
 }
+
+.home-trip-grid:is(.trek-grid, .featured-carousel):has(> .home-trip-card:only-child) {
+    grid-template-columns: minmax(0, 1fr);
+    overflow: visible;
+}
+
+.home-mountains {
+    background:
+        linear-gradient(180deg, #f3faf9eb, #e2f1f2b8 48%, #c7e2e4a6),
+        #e2f1f2 url("../art/trek-aurora.jpg") center bottom / cover no-repeat;
+}
+.home-mountains .home-eyebrow { color: #285b54; }
+.home-mountains .home-section-heading a { color: #104d41; }
+
+.home-featured {
+    background: #edf6fa url("../art/featured-skiing.webp") center max(-48px, 100%) / cover no-repeat;
+}
+.home-featured .home-section-heading a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 10px 20px;
+    border-radius: 24px;
+    background: #164b3b;
+    color: #fff;
+    text-decoration: none;
+}
+.home-featured .home-section-heading a:is(:hover, :focus-visible) {
+    background: #0b352a;
+}
+@media (max-width: 900px) {
+    .home-featured { background-position: 70% top; }
+    .home-featured .home-section-heading { align-items: flex-start; flex-direction: column; }
+    .home-featured h2 { max-width: 58%; }
+}
+@media (max-width: 640px) {
+    .home-featured { background-position: 71% top; }
+    .home-featured h2 { font-size: clamp(1.6rem, 8vw, 2rem); }
+}
+
+.home-events {
+    --lotus-size: clamp(280px, 38vw, 680px);
+    background:
+        url("../art/golden-lotus.svg") right -18vw top -12vw / var(--lotus-size) no-repeat,
+        url("../art/golden-lotus.svg") left -18vw bottom -12vw / var(--lotus-size) no-repeat,
+        linear-gradient(115deg, #fffaf0, #fff5df 70%, #f9e9c9);
+}
+.home-events .home-section-heading a { color: #805214; }

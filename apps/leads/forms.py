@@ -161,7 +161,7 @@ class PublicEnquiryWizardForm(WebsiteEnquiryForm):
     )
     scheduled_departure = forms.ModelChoiceField(
         label="Departure Date", queryset=TripSchedule.objects.none(),
-        empty_label="Select a departure", required=False,
+        empty_label="Choose an option", required=False,
     )
     travel_date = forms.DateField(
         label="Preferred travel date", required=False, input_formats=["%Y-%m-%d"],

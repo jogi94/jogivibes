@@ -3,7 +3,7 @@
 {% block title %}Jogi Vibes{% endblock %}
 {% block styles %}
 {% if callback_enabled %}<link rel="stylesheet" href="{% static 'core/css/callback.css' %}">{% endif %}
-<link href="{% static 'core/css/home.css' %}?v=10" rel="stylesheet">
+<link href="{% static 'core/css/home.css' %}?v=26" rel="stylesheet">
 {% endblock %}
 
 {% block content %}
@@ -61,51 +61,61 @@
             {% endfor %}
         </div>
     </div>
+    <a class="hero-scroll" href="#home-discovery" aria-label="Scroll down to explore trips">
+        <span>Scroll<br>down</span>
+    </a>
 </section>
 {% else %}
 <section class="home-welcome"><p class="home-eyebrow">JOGI VIBES · TRAVEL WITH PURPOSE</p><h1>Find your next adventure.</h1><p>Explore remarkable places, one journey at a time.</p><a class="home-button" href="#featured-trips">Explore our trips</a></section>
 {% endif %}
 <div class="home-discovery">
+    <span id="home-discovery" aria-hidden="true"></span>
     {% if treks %}
-    <section class="home-section" id="trek-collection" aria-labelledby="trek-title">
-        <div class="home-section-heading">
-            <div>
-                <span class="home-eyebrow">The Trek Collection</span>
-                <h2 id="trek-title">Find your trail</h2>
+    <div class="home-mountains">
+        <section class="home-section" id="trek-collection" aria-labelledby="trek-title">
+            <div class="home-section-heading">
+                <div>
+                    <span class="home-eyebrow">The Trek Collection</span>
+                    <h2 id="trek-title">Find your trail</h2>
+                </div>
+                <a href="{{ trek_category.carousel_url }}">View all treks</a>
             </div>
-            <a href="{{ trek_category.carousel_url }}">View all treks ↗</a>
-        </div>
-        <div class="home-trip-grid trek-grid" tabindex="0" role="group" aria-labelledby="trek-title">
-            {% for trip in treks %}
-                {% include "components/home_trip_card.html" %}
-            {% endfor %}
-        </div>
-    </section>
+            <div class="home-trip-grid trek-grid" tabindex="0" role="group" aria-labelledby="trek-title">
+                {% for trip in treks %}
+                    {% include "components/home_trip_card.html" %}
+                {% endfor %}
+            </div>
+        </section>
+    </div>
     {% endif %}
-    <section class="home-section" id="featured-trips">
-        <div class="home-section-heading"><div><h2>Featured adventures</h2></div><a href="{% url 'trips:list' %}">View all trips</a></div>
-        <div class="home-trip-grid featured-carousel" aria-label="Featured adventures" tabindex="0">
-        {% for trip in featured_trips %}
-            {% include "components/home_trip_card.html" %}
-        {% empty %}<p>We’re preparing our trips. Please check back soon.</p>{% endfor %}
-        </div>
-    </section>
+    <div class="home-featured">
+        <section class="home-section" id="featured-trips">
+            <div class="home-section-heading"><div><h2>Featured adventures</h2></div><a href="{% url 'trips:list' %}">View all trips</a></div>
+            <div class="home-trip-grid featured-carousel" aria-label="Featured adventures" tabindex="0">
+            {% for trip in featured_trips %}
+                {% include "components/home_trip_card.html" %}
+            {% empty %}<p>We’re preparing our trips. Please check back soon.</p>{% endfor %}
+            </div>
+        </section>
+    </div>
     {% if upcoming_events %}
-    <section class="home-section" aria-labelledby="upcoming-events-title">
-        <div class="home-section-heading"><h2 id="upcoming-events-title">Upcoming events</h2><a href="{% url 'events' %}">View all events</a></div>
-        <div class="home-trip-grid upcoming-events-grid">
-            {% for event in upcoming_events %}
-            <article class="home-trip-card">
-                <a class="home-trip-card__link" href="{{ event.get_absolute_url }}">
-                    <div class="home-trip-card__image">
-                        {% if event.featured_images %}<img src="{{ event.featured_images.0.display_url }}" alt="{{ event.featured_images.0.caption|default:event.name }}" loading="lazy">{% else %}{% include "components/trip_art.html" with trip=event %}{% endif %}
-                        <div class="home-trip-card__caption"><h3>{{ event.name }}</h3><p><span>{{ event.destination }}</span>{% with schedule=event.upcoming_schedules.0 %}{% if schedule %}<span>{{ schedule.start_date|date:"j M Y" }} – {{ schedule.end_date|date:"j M Y" }}</span>{% endif %}{% endwith %}</p></div>
-                    </div>
-                </a>
-            </article>
-            {% endfor %}
-        </div>
-    </section>
+    <div class="home-events">
+        <section class="home-section" aria-labelledby="upcoming-events-title">
+            <div class="home-section-heading"><h2 id="upcoming-events-title">Upcoming events</h2><a href="{% url 'events' %}">View all events</a></div>
+            <div class="home-trip-grid upcoming-events-grid">
+                {% for event in upcoming_events %}
+                <article class="home-trip-card">
+                    <a class="home-trip-card__link" href="{{ event.get_absolute_url }}">
+                        <div class="home-trip-card__image">
+                            {% if event.featured_images %}<img src="{{ event.featured_images.0.display_url }}" alt="{{ event.featured_images.0.caption|default:event.name }}" loading="lazy">{% else %}{% include "components/trip_art.html" with trip=event %}{% endif %}
+                            <div class="home-trip-card__caption"><h3>{{ event.name }}</h3><p><span>{{ event.destination }}</span>{% with schedule=event.upcoming_schedules.0 %}{% if schedule %}<span>{{ schedule.start_date|date:"j M Y" }} – {{ schedule.end_date|date:"j M Y" }}</span>{% endif %}{% endwith %}</p></div>
+                        </div>
+                    </a>
+                </article>
+                {% endfor %}
+            </div>
+        </section>
+    </div>
     {% endif %}
     <section class="home-gallery" aria-labelledby="home-gallery-title">
         <div class="home-gallery__inner">
@@ -131,7 +141,7 @@
 {% block scripts %}
 {% if callback_enabled %}
 {% include "components/home_callback.html" %}
-<script src="{% static 'core/js/callback.js' %}"></script>
+<script src="{% static 'core/js/callback.js' %}?v=3"></script>
 {% endif %}
-<script src="{% static 'core/js/home.js' %}?v=9"></script>
+<script src="{% static 'core/js/home.js' %}?v=11"></script>
 {% endblock %}

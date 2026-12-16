@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-200 -200 400 400" fill="none" stroke="#c18b27" stroke-width="0.85">
+  <defs>
+    <g id="petal">
+      <path d="M0-46 Q-52-95 0-169 Q52-95 0-46Z M0-65 Q-32-100 0-151 Q32-100 0-65Z"/>
+      <path d="M0-90 Q-13-109 0-129 Q13-109 0-90Z" fill="#edbd58"/>
+      <circle cy="-178" r="2.5" fill="#c18b27"/>
+    </g>
+    <g id="quarter">
+      <use href="#petal"/><use href="#petal" transform="rotate(22.5)"/>
+      <use href="#petal" transform="rotate(45)"/><use href="#petal" transform="rotate(67.5)"/>
+    </g>
+    <g id="lotus">
+      <use href="#quarter"/><use href="#quarter" transform="rotate(90)"/>
+      <use href="#quarter" transform="rotate(180)"/><use href="#quarter" transform="rotate(270)"/>
+    </g>
+  </defs>
+  <g opacity=".29">
+    <circle r="191"/><circle r="186" stroke-dasharray="1 5" stroke-linecap="round" stroke-width="2"/>
+    <use href="#lotus"/><use href="#lotus" transform="rotate(11.25) scale(.72)"/>
+    <circle r="44"/><circle r="40"/><use href="#lotus" transform="scale(.22)" stroke-width="3"/>
+  </g>
+</svg>

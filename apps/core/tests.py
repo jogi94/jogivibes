@@ -59,6 +59,24 @@ class EventVisibilityTests(TestCase):
         self.assertNotContains(response, reverse("events"))
         self.assertContains(response, "weekend")
 
+    def test_event_opens_hero_without_reordering_gallery(self):
+        destination = Destination.objects.create(name="Test", slug="test", country="India")
+        trek = TripCategory.objects.create(name="Treks", slug="treks")
+        for category in (trek, self.category):
+            Trip.objects.create(
+                name=category.name, slug=category.slug, category=category,
+                destination=destination, duration_days=2, status=TripStatus.PUBLISHED,
+                is_event=category == self.category,
+            )
+        response = self.client.get(reverse("home"))
+        self.assertEqual(response.context["carousel_categories"], [trek, self.category])
+        self.assertEqual(response.context["carousel_slides"], [self.category, trek])
+        self.assertContains(response, '<h1 class="hero-title">Events</h1>')
+        self.assertContains(response, f"background-image: url('{self.category.image.url}')")
+        self.preferences["website__hide_empty_events"] = False
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, '<h1 class="hero-title">Treks</h1>')
+
     def test_public_dates(self):
         trip = Trip.objects.create(name="Festival", slug="festival", duration_days=2,
             destination=Destination.objects.create(name="Test", slug="test", country="India"),

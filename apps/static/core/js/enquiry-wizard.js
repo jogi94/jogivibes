@@ -37,14 +37,10 @@
         customTiming.disabled = available;
         scheduledTiming.checked = available;
         customTiming.checked = !available;
-        form.querySelector('.enquiry-options legend').textContent = available
-            ? 'Pick your departure'
-            : 'When are you planning to travel?';
-        const help = form.querySelector('[data-date-help]');
-        help.textContent = available
-            ? 'Select the date and joining city that work best for you.'
-            : 'Choose your preferred date and we’ll help you plan your trip.';
-        help.hidden = false;
+        form.querySelector('.enquiry-options legend').hidden = true;
+        departureSelect.labels[0].textContent = options.some(option => option.joining_point)
+            ? 'Departure date and joining city'
+            : 'Departure date';
         syncTiming();
     }
 
@@ -80,7 +76,7 @@
         next.hidden = step === 3;
         send.hidden = step !== 3;
         if (moveFocus) {
-            active.querySelector('h2').focus({preventScroll: true});
+            (active.querySelector('h2') || active).focus({preventScroll: true});
             active.scrollIntoView({block: 'nearest'});
         }
     }
