@@ -38,9 +38,15 @@
     {% for photo in trip.detail_images|slice:":5" %}<a class="trip-gallery-photo" href="{{ photo.display_url }}" aria-label="Enlarge {{ photo.caption|default:trip.name }}"><img src="{{ photo.display_url }}" alt="{{ photo.caption|default:trip.name }}" {% if forloop.first %}fetchpriority="high"{% else %}loading="lazy" decoding="async"{% endif %}></a>{% endfor %}
   </div>
   {% endif %}
-  <dialog class="trip-photo-dialog" aria-label="Enlarged trip photo"><button type="button" class="trip-photo-close" aria-label="Close enlarged photo">×</button><img alt=""></dialog>
+  <dialog class="trip-photo-dialog" aria-label="Trip photo gallery">
+    <button type="button" class="trip-photo-close" aria-label="Close photo gallery">×</button>
+    <button type="button" class="trip-photo-prev" aria-label="Previous photo">‹</button>
+    <img alt="">
+    <button type="button" class="trip-photo-next" aria-label="Next photo">›</button>
+    <span class="trip-photo-count" aria-live="polite"></span>
+  </dialog>
   {% if trip.web_video %}<dialog class="trip-video-dialog" aria-label="Enlarged trip video"><button type="button" class="trip-video-close" aria-label="Close enlarged video">×</button><div class="trip-video-dialog-content"></div></dialog>{% endif %}
-  <script src="{% static 'core/js/trip-gallery.js' %}?v=2" defer></script>
+  <script src="{% static 'core/js/trip-gallery.js' %}?v=3" defer></script>
   {% endif %}
   <div class="trip-layout">
     <div class="trip-main">
