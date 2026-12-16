@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.http import Http404
+from django.utils import timezone
 from django.urls import Resolver404, resolve
 
 
@@ -43,4 +44,19 @@ class PublicEnquiryOnlyMiddleware:
             if not hasattr(view, "login_url"):
                 raise Http404("Page not found.")
 
+        return self.get_response(request)
+
+
+class LeadTimezoneMiddleware:
+    """Use Indian calendar days for CRM screens and homepage callbacks."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if request.path_info.startswith(("/leads/", "/dashboard/", "/admin/leads/")) or (
+            request.path_info == "/" and request.method == "POST"
+        ):
+            with timezone.override("Asia/Kolkata"):
+                return self.get_response(request)
         return self.get_response(request)
