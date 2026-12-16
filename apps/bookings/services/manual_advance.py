@@ -27,7 +27,7 @@ def _advance_city(lead, schedule):
         raise ValidationError("The selected departure is not open for booking.")
     if schedule.start_date < timezone.localdate():
         raise ValidationError("The selected departure has already passed.")
-    if ("annapurna base camp" not in lead.trip.name.casefold()
+    if (not lead.trip_id or "annapurna base camp" not in lead.trip.name.casefold()
             or schedule.trip_id != lead.trip_id or schedule.capacity_pool.trip_id != lead.trip_id):
         raise ValidationError("This payment flow is only for an Annapurna Base Camp enquiry.")
     city = next((name for name in ANNAPURNA_PRICES if name.casefold() == schedule.joining_point.strip().casefold()), None)
@@ -58,7 +58,7 @@ def _advance_prices(schedule, city):
 
 def quote_for_payment_request(lead):
     """Return a quote only while the enquiry can be booked."""
-    if lead.trip.status != TripStatus.PUBLISHED:
+    if not lead.trip_id or lead.trip.status != TripStatus.PUBLISHED:
         return None
     schedule = lead.preferred_schedule
     try:

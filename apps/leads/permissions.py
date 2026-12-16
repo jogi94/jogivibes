@@ -27,7 +27,7 @@ def get_accessible_leads(user):
     allowed = Q(assigned_to=user)
     if user.is_staff:
         # New website enquiries are an unassigned inbox until a staff member owns them.
-        allowed |= Q(assigned_to__isnull=True, created_by__isnull=True, source="WEBSITE")
+        allowed |= Q(assigned_to__isnull=True, created_by__isnull=True, source__in=["WEBSITE", "HOMEPAGE_POPUP"])
     return Lead.objects.filter(allowed)
 
 

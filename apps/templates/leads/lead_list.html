@@ -13,7 +13,7 @@
         <p role="status">{{ message }}</p>
     {% endfor %}
     <div class="lead-page-header">
-        <h1>{% if active_tab == "due" %}Due Leads{% else %}Leads{% endif %}</h1>
+        <h1>{% if active_tab == "due" %}Due Leads{% elif active_tab == "new_today" %}New Leads Today{% else %}Leads{% endif %}</h1>
         <div class="lead-create-actions">
             <a class="lead-button" href="{% url 'leads:create_enquiry_link' %}">Create enquiry link</a>
             <a class="lead-button primary" href="{% url 'leads:website_enquiry' %}" target="_blank" rel="noopener">+ Add lead</a>
@@ -24,6 +24,7 @@
         <a href="{% querystring tab=None page=None %}" {% if active_tab == "all" %}aria-current="page"{% endif %}>All Leads</a>
         <a href="{% querystring tab="due" page=None %}" {% if active_tab == "due" %}aria-current="page"{% endif %}>Due Leads</a>
         <a href="{% querystring tab="unassigned" page=None %}" {% if active_tab == "unassigned" %}aria-current="page"{% endif %}>Unassigned</a>
+        <a href="{% querystring tab="new_today" page=None %}" {% if active_tab == "new_today" %}aria-current="page"{% endif %}>New Leads Today</a>
     </nav>
     <form method="get" class="lead-filters">
         {% if active_tab != "all" %}<input type="hidden" name="tab" value="{{ active_tab }}">{% endif %}
@@ -43,10 +44,19 @@
                 </option>
             {% endfor %}
         </select>
+        {% if selected_source %}
+        <select name="source" aria-label="Lead source">
+            <option value="">All sources</option>
+            {% for value, label in source_choices %}
+            <option value="{{ value }}" {% if value == selected_source %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        {% endif %}
+        {% if created_date %}<label>Created on <input type="date" name="created" value="{{ created_date }}"></label>{% endif %}
         <label>Follow-up date <input type="date" name="follow_up" value="{{ follow_up }}"></label>
         <label>Departure month <input type="month" name="month" value="{{ selected_month }}"></label>
         <button type="submit">Filter</button>
-        <a href="{% querystring q=None status=None trip=None month=None follow_up=None page=None %}">Clear</a>
+        <a href="{% querystring q=None status=None trip=None month=None source=None created=None follow_up=None page=None %}">Clear</a>
     </form>
 
     <div id="lead-results" aria-live="polite">
@@ -90,13 +100,13 @@
                     <tr{% if enquiry_count > 1 %} id="enquiry-{{ lead.pk }}" class="lead-group-enquiry" data-lead-group-row{% endif %}>
                         <td>
                             <strong><a class="lead-traveller-link" href="{% url 'leads:lead_detail' lead.pk %}"
-                                       aria-label="{{ contact.full_name }}’s enquiry for {{ lead.trip.name }}">{{ contact.full_name }}</a></strong>
+                                       aria-label="{{ contact.full_name }}’s enquiry for {{ lead.trip_label }}">{{ contact.full_name }}</a></strong>
                             {% if enquiry_count == 1 %}
                                 <small>{% include "leads/_contact_details.html" %}</small>
                             {% endif %}
                         </td>
                         <td>
-                            <strong>{{ lead.trip.name }}</strong>
+                            <strong>{{ lead.trip_label }}</strong>
                             <small>{{ lead.get_source_display }}</small>
                         </td>
                         <td><span class="lead-badge status-{{ lead.status|lower }}">{{ lead.get_status_display }}</span></td>
@@ -104,7 +114,7 @@
                         <td>{{ lead.assigned_to|default:"Unassigned" }}</td>
                         <td>{% if lead.days_overdue %}<span class="overdue" title="{{ lead.next_follow_up_date }}">{{ lead.days_overdue }} day{{ lead.days_overdue|pluralize }} overdue</span>{% elif lead.days_until_follow_up == 0 %}<strong class="due-today">Due today</strong>{% else %}{{ lead.next_follow_up_date|date:"j M Y"|default:"—" }}{% endif %}</td>
                         <td>
-                            <button class="lead-more" type="button" aria-label="Actions for {{ contact.full_name }}: {{ lead.trip.name }}" popovertarget="actions-{{ lead.pk }}" style="anchor-name: --lead-{{ lead.pk }}">•••</button>
+                            <button class="lead-more" type="button" aria-label="Actions for {{ contact.full_name }}: {{ lead.trip_label }}" popovertarget="actions-{{ lead.pk }}" style="anchor-name: --lead-{{ lead.pk }}">•••</button>
                             <div class="lead-action-menu" id="actions-{{ lead.pk }}" popover style="position-anchor: --lead-{{ lead.pk }}">
                             <a href="{% url 'leads:lead_transactions' lead.pk %}" up-layer="new" up-mode="drawer"
                                up-position="right" up-size="large" up-target=".crm-action" up-class="crm-action-layer"

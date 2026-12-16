@@ -13,7 +13,7 @@
         <div class="lead-title-row">
             <div>
                 <div class="lead-name-status"><h1>{{ lead.contact.full_name }}</h1><span class="lead-status">{{ lead.get_status_display }}</span></div>
-                <p>{{ lead.trip.name }}</p>
+                <p>{{ lead.trip_label }}</p>
             </div>
             <div class="lead-status-controls">
                 <a href="{% url 'leads:lead_list' %}" class="lead-back-link" up-dismiss>Back</a>
@@ -146,7 +146,7 @@
                     {% endif %}
                 </div>
                 <div><dt>City</dt><dd>{{ lead.contact.city|default:"—" }}</dd></div>
-                <div><dt>Trip</dt><dd>{{ lead.trip.name }}</dd></div>
+                <div><dt>Trip</dt><dd>{{ lead.trip_label }}</dd></div>
                 <div><dt>Source</dt><dd>{{ lead.get_source_display }}</dd></div>
                 {% if lead.enquiry_link %}
                 <div><dt>Link created by</dt><dd>{{ lead.enquiry_link.created_by|default:"—" }}</dd>
@@ -174,7 +174,7 @@
                 {% for other_lead in other_leads %}
                 <li>
                     <a href="{% url 'leads:lead_detail' other_lead.pk %}">
-                        <strong>{{ other_lead.trip.name }}</strong>
+                        <strong>{{ other_lead.trip_label }}</strong>
                         <span class="lead-badge status-{{ other_lead.status|lower }}">{{ other_lead.get_status_display }}</span>
                     </a>
                     <small>Enquiry #{{ other_lead.pk }} · {{ other_lead.created|date:"j M Y" }}</small>

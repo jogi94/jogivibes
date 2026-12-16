@@ -8,7 +8,7 @@
         <span class="crm-action__icon" aria-hidden="true"><i class="ti {% block action_icon %}ti-user{% endblock %}"></i></span>
         <div>
             <h1 id="crm-action-title" class="crm-action__title">{% block action_title %}{% endblock %}</h1>
-            <p class="crm-action__context">{{ lead.contact.full_name }}{% if lead.trip.name %} <span aria-hidden="true">·</span> {{ lead.trip.name }}{% endif %}</p>
+            <p class="crm-action__context">{{ lead.contact.full_name }}{% if lead.trip_label %} <span aria-hidden="true">·</span> {{ lead.trip_label }}{% endif %}</p>
         </div>
     </header>
     <div class="crm-action__body">

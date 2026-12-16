@@ -53,10 +53,10 @@ class EnquiryLink(models.Model):
 class Lead(TrackedModel):
     enquiry_link = models.ForeignKey("leads.EnquiryLink", on_delete=models.PROTECT, null=True, blank=True, related_name="leads")
     contact = models.ForeignKey("leads.Contact", on_delete=models.PROTECT, related_name="leads")
-    trip = models.ForeignKey("trips.Trip", on_delete=models.PROTECT, related_name="leads")
+    trip = models.ForeignKey("trips.Trip", on_delete=models.PROTECT, related_name="leads", null=True, blank=True)
     campaign = models.ForeignKey("leads.Campaign", on_delete=models.SET_NULL, null=True, blank=True,
                                  related_name="leads")
-    source = models.CharField(max_length=20, choices=AcquisitionSource.choices, default=AcquisitionSource.OTHER,
+    source = models.CharField(max_length=20, choices=AcquisitionSource.choices + [("HOMEPAGE_POPUP", "Homepage Popup")], default=AcquisitionSource.OTHER,
                               db_index=True)
     group_size = models.PositiveIntegerField(default=1)
     phone_verified = models.BooleanField(default=False, db_index=True, editable=False)
@@ -89,11 +89,17 @@ class Lead(TrackedModel):
             models.Index(fields=["trip", "status"], name="lead_trip_status_idx"),
         ]
         constraints = [
-            models.CheckConstraint(condition=Q(group_size__gte=1), name="lead_group_size_gte_1")
+            models.CheckConstraint(condition=Q(group_size__gte=1), name="lead_group_size_gte_1"),
+            models.CheckConstraint(condition=Q(trip__isnull=False) | Q(source="HOMEPAGE_POPUP"),
+                                   name="lead_trip_required_except_popup"),
         ]
 
+    @property
+    def trip_label(self):
+        return self.trip.name if self.trip_id else "Trip recommendation requested"
+
     def __str__(self):
-        return f"{self.contact.full_name} - {self.trip.name}"
+        return f"{self.contact.full_name} - {self.trip_label}"
 
     def save(self, *args, **kwargs):
         reset_verification = False
