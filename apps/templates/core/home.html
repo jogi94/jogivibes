@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}Jogi Vibes{% endblock %}
 {% block styles %}
-<link href="{% static 'core/css/home.css' %}" rel="stylesheet">
+<link href="{% static 'core/css/home.css' %}?v=9" rel="stylesheet">
 {% endblock %}
 
 {% block content %}
@@ -18,13 +18,12 @@
     <div class="hero-indicator-group">
         <div class="brand-carousel-indicator">
             {% for category in carousel_slides %}
-                <span class="indicator-line"></span>
+                {% if not forloop.first %}<span class="indicator-line"></span>{% endif %}
                 <button type="button" aria-label="Show {{ category.name }}" class="indicator-dot {% if forloop.first %}active{% endif %}"
                       data-slide="{{ forloop.counter0 }}">
                     {{ forloop.counter }}
                 </button>
             {% endfor %}
-            <span class="indicator-line"></span>
         </div>
 
         <div class="hero-slide-number">
@@ -38,22 +37,22 @@
     <div class="hero-copy"
          data-image="{{ carousel_slides.0.carousel_image_url }}"
          data-image-alt="{{ carousel_slides.0.name }}"
-         data-category="{{ carousel_slides.0.slug }}">
+         data-url="{{ carousel_slides.0.carousel_url }}">
         <h1 class="hero-title">{{ carousel_slides.0.name }}</h1>
         <p class="hero-description">{{ carousel_slides.0.description }}</p>
-        <a class="hero-cta" href="{% url 'trips:list' %}?category={{ carousel_slides.0.slug }}">
+        <a class="hero-cta" href="{{ carousel_slides.0.carousel_url }}">
             Explore
         </a>
     </div>
 
     <!-- Real trip cards -->
-    <div aria-label="Trip categories" class="hero-carousel">
+    <div aria-label="Explore trips and events" class="hero-carousel">
         <div class="hero-card-track">
             {% for category in carousel_slides|slice:"1:" %}
                 <button
                     class="hero-trip-card {% if forloop.first %}active{% endif %}"
                     data-background="{{ category.carousel_image_url }}" data-description="{{ category.description|escape }}"
-                    data-title="{{ category.name|escape }}" data-category="{{ category.slug }}" type="button"
+                    data-title="{{ category.name|escape }}" data-url="{{ category.carousel_url }}" type="button"
                     aria-label="View {{ category.name|escape }}">
                     <img src="{{ category.carousel_image_url }}" alt="{{ category.name }}">
                     <span class="hero-card-caption">{{ category.name }}</span>
@@ -68,7 +67,7 @@
 <div class="home-discovery">
     <section class="home-section" id="featured-trips">
         <div class="home-section-heading"><div><h2>Featured adventures</h2></div><a href="{% url 'trips:list' %}">View all trips</a></div>
-        <div class="home-trip-grid">
+        <div class="home-trip-grid featured-carousel" aria-label="Featured adventures" tabindex="0">
         {% for trip in featured_trips %}
             <article class="home-trip-card">
                 <a class="home-trip-card__link" href="{% url 'trips:trip_detail' trip.slug %}">
@@ -83,7 +82,23 @@
         {% empty %}<p>We’re preparing our trips. Please check back soon.</p>{% endfor %}
         </div>
     </section>
-    {% if carousel_slides %}
+    {% if upcoming_events %}
+    <section class="home-section" aria-labelledby="upcoming-events-title">
+        <div class="home-section-heading"><h2 id="upcoming-events-title">Upcoming events</h2><a href="{% url 'events' %}">View all events</a></div>
+        <div class="home-trip-grid upcoming-events-grid">
+            {% for event in upcoming_events %}
+            <article class="home-trip-card">
+                <a class="home-trip-card__link" href="{{ event.get_absolute_url }}">
+                    <div class="home-trip-card__image">
+                        {% if event.featured_images %}<img src="{{ event.featured_images.0.display_url }}" alt="{{ event.featured_images.0.caption|default:event.name }}" loading="lazy">{% else %}{% include "components/trip_art.html" with trip=event %}{% endif %}
+                        <div class="home-trip-card__caption"><h3>{{ event.name }}</h3><p><span>{{ event.destination }}</span>{% with schedule=event.upcoming_schedules.0 %}{% if schedule %}<span>{{ schedule.start_date|date:"j M Y" }} – {{ schedule.end_date|date:"j M Y" }}</span>{% endif %}{% endwith %}</p></div>
+                    </div>
+                </a>
+            </article>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
     <section class="home-gallery" aria-labelledby="home-gallery-title">
         <div class="home-gallery__inner">
             <div class="home-gallery__heading">
@@ -91,21 +106,24 @@
                 <p>From mountain trails to riverside escapes, discover the places waiting for you.</p>
             </div>
             <div class="home-gallery__grid">
-                {% for category in carousel_slides|slice:":6" %}
+                {% for category in carousel_categories|slice:":6" %}
                 <a class="home-gallery__item" href="{% url 'trips:list' %}?category={{ category.slug|urlencode }}">
                     <img src="{{ category.carousel_image_url }}" alt="" loading="lazy" decoding="async">
                     <span>{{ category.name }}</span>
                 </a>
                 {% endfor %}
+                <a class="home-gallery__item" href="{% url 'events' %}">
+                    <img src="{% static 'core/art/river.webp' %}" alt="" loading="lazy" decoding="async">
+                    <span>Events</span>
+                </a>
             </div>
         </div>
     </section>
-    {% endif %}
     {% if river_trips %}<section class="river-feature">{% include "components/field_art.html" with scene="river" caption="Illustration of the Ganga flowing past Haridwar’s ghats" %}<div><p class="overline">Haridwar &amp; Rishikesh</p><h2>Weekends on the Ganga.</h2><p>Choose a two-day escape by the river or visit the 2027 Kumbh Mela between January and April.</p>{% for trip in river_trips %}<a class="field-link" href="{{ trip.get_absolute_url }}">{% if trip.is_event %}Event · {% endif %}{{ trip.name }}</a>{% endfor %}</div></section>{% endif %}
     <section class="home-enquiry"><div><p class="home-eyebrow">LET’S GO SOMEWHERE</p><h2>Ready for your next adventure?</h2><p>Tell us what you have in mind and our team will help you plan.</p></div><a class="home-button" href="{% url 'leads:website_enquiry' %}">Send an enquiry</a></section>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script src="{% static 'core/js/home.js' %}"></script>
+<script src="{% static 'core/js/home.js' %}?v=9"></script>
 {% endblock %}

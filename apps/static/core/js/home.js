@@ -3,14 +3,14 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!hero) return;
     const copy = hero.querySelector(".hero-copy");
     const cards = [...hero.querySelectorAll(".hero-trip-card")];
-    const dots = [...hero.querySelectorAll(".indicator-dot")];
+    const dots = [...hero.querySelectorAll("button.indicator-dot")];
     const title = copy.querySelector("h1");
     const description = copy.querySelector("p");
     const link = copy.querySelector("a");
     const background = document.querySelector(".hero-background-current");
     const slides = [
-        { title: title.textContent, description: description.textContent, image: copy.dataset.image, slug: copy.dataset.category },
-        ...cards.map(card => ({ title: card.dataset.title, description: card.dataset.description, image: card.dataset.background, slug: card.dataset.category })),
+        { title: title.textContent, description: description.textContent, image: copy.dataset.image, url: copy.dataset.url },
+        ...cards.map(card => ({ title: card.dataset.title, description: card.dataset.description, image: card.dataset.background, url: card.dataset.url })),
     ];
     let active = 0;
     let swapTimer;
@@ -34,9 +34,7 @@ document.addEventListener("DOMContentLoaded", () => {
         title.textContent = slide.title;
         description.textContent = slide.description;
         background.style.backgroundImage = 'url("' + slide.image + '")';
-        const url = new URL(link.href);
-        url.searchParams.set("category", slide.slug);
-        link.href = url;
+        link.href = slide.url;
         hero.querySelector(".current-slide").textContent = String(index + 1).padStart(2, "0");
         dots.forEach((dot, i) => {
             dot.classList.toggle("active", i === index);
@@ -74,7 +72,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function scheduleRotation() {
         clearInterval(timer);
         if (cards.length && !reducedMotion.matches) {
-            timer = setInterval(advance, 4000);
+            timer = setInterval(advance, 2000);
         }
     }
 
@@ -91,4 +89,28 @@ document.addEventListener("DOMContentLoaded", () => {
     hero.querySelector(".hero-carousel").classList.add("is-ready");
     reducedMotion.addEventListener("change", () => choose(active));
     scheduleRotation();
+});
+
+// Keep the featured row moving while allowing visitors to browse it themselves.
+document.addEventListener("DOMContentLoaded", () => {
+    const row = document.querySelector(".featured-carousel");
+    if (!row) return;
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    let paused = false;
+    let interactingUntil = 0;
+    row.addEventListener("focusin", () => { paused = true; });
+    row.addEventListener("focusout", event => {
+        if (!row.contains(event.relatedTarget)) paused = false;
+    });
+    row.addEventListener("touchstart", () => { interactingUntil = Date.now() + 8000; }, { passive: true });
+    row.addEventListener("wheel", () => { interactingUntil = Date.now() + 8000; }, { passive: true });
+    setInterval(() => {
+        if (motion.matches || paused || document.hidden || Date.now() < interactingUntil) return;
+        const card = row.querySelector(".home-trip-card");
+        if (!card || row.querySelectorAll(".home-trip-card").length <= 4 || row.scrollWidth <= row.clientWidth + 1) return;
+        const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+        const end = row.scrollWidth - row.clientWidth;
+        const next = row.scrollLeft >= end - 2 ? 0 : Math.min(end, row.scrollLeft + card.offsetWidth + gap);
+        row.scrollTo({ left: next, behavior: "smooth" });
+    }, 2000);
 });

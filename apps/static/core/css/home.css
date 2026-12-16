@@ -128,23 +128,16 @@
     box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.18);
 }
 
-.hero-indicator-group .indicator-dot:not(.active) {
-    background-color: #fff !important;
-    border: 2px solid #fff !important;
-    color: transparent !important;
-    box-shadow: none !important;
+.indicator-dot:not(.active) {
+    font-size: 0;
 }
 
-/* Small dots for inactive slides only */
-.indicator-dot:not(.active) {
+.indicator-dot:not(.active)::before {
     width: 6px;
     height: 6px;
-    flex: 0 0 6px;
-    border: none;
     border-radius: 50%;
-    background: rgba(255, 255, 255, 0.75);
-    color: transparent;
-    box-shadow: none;
+    background: rgba(255, 255, 255, 0.9);
+    content: "";
 }
 
 .hero-slide-number {
@@ -365,9 +358,9 @@
    MOBILE
    ========================================= */
 
-@media (max-width: 600px) {
+@media (max-width: 700px) {
     .hero-section {
-        min-height: 100vh;
+        min-height: 0;
         padding-top: 148px;
         padding-bottom: 30px;
     }
@@ -390,7 +383,8 @@
     }
 
     .hero-title {
-        font-size: clamp(2.5rem, 11vw, 4rem);
+        font-size: clamp(1.75rem, 8vw, 3.5rem);
+        overflow-wrap: normal;
     }
 
     .hero-description {
@@ -484,11 +478,11 @@
 @media (max-width: 900px) { .home-trip-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .home-trip-grid { grid-template-columns: minmax(0, 1fr); } .home-trip-card__image, .home-trip-card__image > img, .home-trip-card__image > .home-trip-placeholder { min-height: 340px; height: 340px; } }
 .home-upcoming { border-top: 1px solid #dbe5dc; }.home-destinations { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }.home-destinations span { background: white; border: 1px solid #d9e5db; border-radius: 99px; padding: 10px 16px; }
-.home-gallery { background: #183e36; color: #f8f7ed; padding: clamp(64px, 7vw, 110px) 6vw; }
+.home-gallery { background: #f2eee5; color: #1b3931; padding: clamp(64px, 7vw, 110px) 6vw; }
 .home-gallery__inner { max-width: 1180px; margin: 0 auto; }
 .home-gallery__heading { display: flex; align-items: end; justify-content: space-between; gap: 30px; margin-bottom: 36px; }
 .home-gallery__heading h2 { max-width: 700px; margin: 0; font: 500 clamp(2.3rem, 5vw, 4.5rem)/1.05 Georgia, serif; letter-spacing: -.035em; }
-.home-gallery__heading p { max-width: 340px; margin: 0; color: #d7e5dc; }
+.home-gallery__heading p { max-width: 340px; margin: 0; color: #52665d; }
 .home-gallery__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
 .home-gallery__item { min-width: 0; color: inherit; text-decoration: none; font-weight: 700; }
 .home-gallery__item:first-child { grid-column: span 2; }
@@ -525,4 +519,38 @@
 .hero-copy.is-changing { opacity: 0; translate: 0 6px; }
 @media (prefers-reduced-motion: reduce) {
     .hero-copy { transition: none; }
+}
+
+/* Featured adventures: one scrollable row without a visible scrollbar. */
+.home-trip-grid.featured-carousel {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: calc((100% - 54px) / 4);
+    grid-template-columns: none;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+}
+.featured-carousel::-webkit-scrollbar { display: none; }
+.featured-carousel .home-trip-card { scroll-snap-align: start; }
+@media (max-width: 900px) {
+    .home-trip-grid.featured-carousel { grid-auto-columns: calc((100% - 18px) / 2); }
+}
+@media (max-width: 560px) {
+    .home-trip-grid.featured-carousel { grid-auto-columns: 85%; }
+}
+
+/* A lone event uses the whole available row. */
+.upcoming-events-grid > .home-trip-card:only-child { grid-column: 1 / -1; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .home-gallery__item { animation: journey-float 5s ease-in-out infinite; }
+    .home-gallery__item:nth-child(3n + 2) { animation-delay: -1.7s; }
+    .home-gallery__item:nth-child(3n) { animation-delay: -3.3s; }
+    .home-gallery__item:hover, .home-gallery__item:focus-within, .home-gallery__item:focus-visible { animation-play-state: paused; }
+    @keyframes journey-float {
+        0%, 100% { transform: translate(0, 0) rotate(0deg); }
+        50% { transform: translate(5px, -7px) rotate(.35deg); }
+    }
 }
