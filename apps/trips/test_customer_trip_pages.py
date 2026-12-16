@@ -19,7 +19,11 @@ class CustomerTripPageTests(TestCase):
         for url in (reverse("home"), reverse("trips:list"), reverse("trips:trip_detail", args=[self.trip.slug])):
             with self.subTest(url=url):
                 self.assertEqual(self.client.get(url).status_code, 200)
-        self.assertContains(self.client.get(reverse("trips:trip_detail", args=[self.trip.slug])), "Enquire about this trek")
+        enquiry_url = reverse("leads:website_enquiry")
+        self.assertContains(
+            self.client.get(self.trip.get_absolute_url()),
+            f'href="{enquiry_url}?trip={self.trip.pk}">Enquire</a>',
+        )
 
     def test_unpublished_trip_is_not_public(self):
         self.trip.status = TripStatus.DRAFT

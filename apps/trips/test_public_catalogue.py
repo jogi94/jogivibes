@@ -24,7 +24,7 @@ class PublicCatalogueTests(TestCase):
             self.assertEqual(list(response.context["trips"]), expected)
         response = self.client.get(reverse("search"), {"type": "posts", "q": "Gorakhpur"})
         self.assertContains(response, reverse("journal_post", args=["joining-annapurna"]))
-        self.assertFalse(response.context["trips"].exists())
+        self.assertFalse(response.context["trips"])
 
     def test_inline_unscheduled_enquiry_is_bound_to_detail_trip(self):
         url = self.trip.get_absolute_url()
