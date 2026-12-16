@@ -49,7 +49,8 @@ class TravellerSignupTests(TestCase):
         verification_path = urlsplit(mail.outbox[0].body.split("\n\n", 1)[1].splitlines()[0]).path
         self.assertContains(self.client.get(verification_path), "Confirm your email")
         response = self.client.post(verification_path)
-        self.assertRedirects(response, reverse("login"))
+        self.assertContains(response, "<h1>Email verified</h1>", html=True)
+        self.assertContains(response, f'<a href="{reverse("login")}">Log in</a>', html=True)
         user.refresh_from_db()
         self.assertTrue(user.is_active)
 
