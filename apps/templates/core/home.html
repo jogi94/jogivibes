@@ -2,7 +2,8 @@
 {% load static %}
 {% block title %}Jogi Vibes{% endblock %}
 {% block styles %}
-<link href="{% static 'core/css/home.css' %}?v=9" rel="stylesheet">
+{% if callback_enabled %}<link rel="stylesheet" href="{% static 'core/css/callback.css' %}">{% endif %}
+<link href="{% static 'core/css/home.css' %}?v=10" rel="stylesheet">
 {% endblock %}
 
 {% block content %}
@@ -46,7 +47,7 @@
     </div>
 
     <!-- Real trip cards -->
-    <div aria-label="Explore trips and events" class="hero-carousel">
+    <div aria-label="Explore trips{% if show_events %} and events{% endif %}" class="hero-carousel">
         <div class="hero-card-track">
             {% for category in carousel_slides|slice:"1:" %}
                 <button
@@ -65,20 +66,27 @@
 <section class="home-welcome"><p class="home-eyebrow">JOGI VIBES · TRAVEL WITH PURPOSE</p><h1>Find your next adventure.</h1><p>Explore remarkable places, one journey at a time.</p><a class="home-button" href="#featured-trips">Explore our trips</a></section>
 {% endif %}
 <div class="home-discovery">
+    {% if treks %}
+    <section class="home-section" id="trek-collection" aria-labelledby="trek-title">
+        <div class="home-section-heading">
+            <div>
+                <span class="home-eyebrow">The Trek Collection</span>
+                <h2 id="trek-title">Find your trail</h2>
+            </div>
+            <a href="{{ trek_category.carousel_url }}">View all treks ↗</a>
+        </div>
+        <div class="home-trip-grid trek-grid" tabindex="0" role="group" aria-labelledby="trek-title">
+            {% for trip in treks %}
+                {% include "components/home_trip_card.html" %}
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
     <section class="home-section" id="featured-trips">
         <div class="home-section-heading"><div><h2>Featured adventures</h2></div><a href="{% url 'trips:list' %}">View all trips</a></div>
         <div class="home-trip-grid featured-carousel" aria-label="Featured adventures" tabindex="0">
         {% for trip in featured_trips %}
-            <article class="home-trip-card">
-                <a class="home-trip-card__link" href="{% url 'trips:trip_detail' trip.slug %}">
-                    <div class="home-trip-card__image">
-                        {% if trip.featured_images %}<img src="{{ trip.featured_images.0.display_url }}" alt="{{ trip.featured_images.0.caption|default:trip.name }}" loading="lazy">{% else %}{% include "components/trip_art.html" %}{% endif %}
-                        {% if trip.card_price %}<span class="home-trip-card__price">From ₹{{ trip.card_price|floatformat:0 }}</span>{% endif %}
-                        <span class="home-trip-card__bookmark" aria-hidden="true"><i class="ti ti-bookmark"></i></span>
-                        <div class="home-trip-card__caption"><h3>{{ trip.name }}</h3><p><span><i class="ti ti-map-pin"></i>{{ trip.destination }}</span><span><i class="ti ti-clock"></i>{{ trip.duration_days }} days</span></p></div>
-                    </div>
-                </a>
-            </article>
+            {% include "components/home_trip_card.html" %}
         {% empty %}<p>We’re preparing our trips. Please check back soon.</p>{% endfor %}
         </div>
     </section>
@@ -106,24 +114,24 @@
                 <p>From mountain trails to riverside escapes, discover the places waiting for you.</p>
             </div>
             <div class="home-gallery__grid">
-                {% for category in carousel_categories|slice:":6" %}
-                <a class="home-gallery__item" href="{% url 'trips:list' %}?category={{ category.slug|urlencode }}">
+                {% for category in carousel_categories %}
+                <a class="home-gallery__item" href="{{ category.carousel_url }}">
                     <img src="{{ category.carousel_image_url }}" alt="" loading="lazy" decoding="async">
                     <span>{{ category.name }}</span>
                 </a>
                 {% endfor %}
-                <a class="home-gallery__item" href="{% url 'events' %}">
-                    <img src="{% static 'core/art/river.webp' %}" alt="" loading="lazy" decoding="async">
-                    <span>Events</span>
-                </a>
             </div>
         </div>
     </section>
-    {% if river_trips %}<section class="river-feature">{% include "components/field_art.html" with scene="river" caption="Illustration of the Ganga flowing past Haridwar’s ghats" %}<div><p class="overline">Haridwar &amp; Rishikesh</p><h2>Weekends on the Ganga.</h2><p>Choose a two-day escape by the river or visit the 2027 Kumbh Mela between January and April.</p>{% for trip in river_trips %}<a class="field-link" href="{{ trip.get_absolute_url }}">{% if trip.is_event %}Event · {% endif %}{{ trip.name }}</a>{% endfor %}</div></section>{% endif %}
+    {% if river_trips %}<section class="river-feature">{% include "components/field_art.html" with scene="river" caption="Illustration of the Ganga flowing past Haridwar’s ghats" %}<div><p class="overline">Haridwar &amp; Rishikesh</p><h2>Weekends on the Ganga.</h2><p>{% if show_kumbh %}Choose a two-day escape by the river or visit the 2027 Kumbh Mela between January and April.{% else %}Explore Haridwar and Rishikesh by the river.{% endif %}</p>{% for trip in river_trips %}<a class="field-link" href="{{ trip.get_absolute_url }}">{% if trip.is_event %}Event · {% endif %}{{ trip.name }}</a>{% endfor %}</div></section>{% endif %}
     <section class="home-enquiry"><div><p class="home-eyebrow">LET’S GO SOMEWHERE</p><h2>Ready for your next adventure?</h2><p>Tell us what you have in mind and our team will help you plan.</p></div><a class="home-button" href="{% url 'leads:website_enquiry' %}">Send an enquiry</a></section>
 </div>
 {% endblock %}
 
 {% block scripts %}
+{% if callback_enabled %}
+{% include "components/home_callback.html" %}
+<script src="{% static 'core/js/callback.js' %}"></script>
+{% endif %}
 <script src="{% static 'core/js/home.js' %}?v=9"></script>
 {% endblock %}
