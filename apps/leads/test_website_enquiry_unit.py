@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.core.cache import cache
 from django.test import RequestFactory, SimpleTestCase
 
+from apps.leads.forms import PublicEnquiryWizardForm
 from apps.leads.views import WebsiteEnquiryView
 
 
@@ -15,7 +16,7 @@ class WebsiteEnquiryViewTests(SimpleTestCase):
         self.request.session = {}
         self.view = WebsiteEnquiryView()
         self.view.setup(self.request)
-        self.form = Mock()
+        self.form = Mock(fields=PublicEnquiryWizardForm.base_fields)
         self.form.cleaned_data = {
             "website": "", "phone_number": "+919876543210", "full_name": "New Visitor",
             "email": "visitor@example.com", "city": "Delhi", "message": "Hello",
@@ -30,6 +31,7 @@ class WebsiteEnquiryViewTests(SimpleTestCase):
         with patch.object(self.view, "form_invalid") as invalid:
             self.view.form_valid(self.form)
             invalid.assert_called_once_with(self.form)
+        self.form.add_error.assert_called_once_with("phone_number", lookup.side_effect.error_dict["phone_number"])
         send.assert_not_called()
 
     @patch("apps.leads.views.send_verification_email")

@@ -118,7 +118,13 @@ class EmailVerificationTests(TestCase):
         self.data["email"] = "new@example.com"
         cache.clear()
         response = self.client.post(reverse("leads:website_enquiry"), self.data)
-        self.assertContains(response, "Please contact our team to continue.")
+        message = (
+            "This phone number is already associated with a different email address. "
+            "Please use the matching email or contact our team."
+        )
+        self.assertFormError(response.context["form"], "phone_number", message)
+        self.assertContains(response, message)
+        self.assertNotContains(response, "asha@example.com")
         self.assertEqual(len(mail.outbox), 1)
         self.assertEqual(Lead.objects.count(), 1)
         self.assertEqual(Lead.objects.get().contact.email, "asha@example.com")

@@ -331,7 +331,7 @@ class LeadOfferForm(forms.Form):
             self.fields["schedule"].queryset = TripSchedule.objects.filter(
                 trip=lead.trip,
                 status__in=["published", "active"],
-                start_date__gte=date.today(),
+                start_date__gte=timezone.localdate(),
             ).order_by("start_date", "joining_point")
             self.fields["package"].queryset = Package.objects.filter(
                 trip=lead.trip, is_active=True, retired_at__isnull=True

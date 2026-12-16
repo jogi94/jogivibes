@@ -199,7 +199,7 @@ def configure_lead_offer(*, user, lead_id, schedule, package, amount):
     """Save the selected published Annapurna offer through the CRM workflow."""
     if not is_crm_admin(user):
         raise PermissionDenied("Only CRM Admin can configure a lead's trip offer.")
-    lead = Lead.objects.select_for_update().select_related("trip").get(pk=lead_id)
+    lead = Lead.objects.select_for_update(of=("self",)).select_related("trip").get(pk=lead_id)
     from apps.bookings.models import TripSchedule
     from apps.trips.models import Pricing, SchedulePackage
     from apps.trips.annapurna_offer import ANNAPURNA_PRICES
@@ -493,19 +493,26 @@ def change_contact_phone(*, user, lead_id, phone_number, reason):
     return lead
 
 
-def enquiry_contact(*, full_name, phone_number, email, city):
+def enquiry_contact(*, full_name, phone_number, email, city, callback_contact_id=None):
     """Reuse an exact contact match; reject partial identity matches safely."""
     # Serialize enquiry creation so concurrent submissions cannot both
     # pass the phone/email duplicate check.
     if connection.vendor == "postgresql":
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_advisory_xact_lock(%s)", [70625102])
-    phone_contact = Contact.objects.filter(phone_number=phone_number).first()
+    phone_contact = Contact.objects.select_for_update().filter(phone_number=phone_number).first()
     matching_email_contacts = Contact.objects.filter(email__iexact=email).exclude(email="")
     if matching_email_contacts.count() > 1:
         raise ValidationError({"email": "We found multiple contacts with this email address. Please contact our team for help."})
     email_contact = matching_email_contacts.first()
     if phone_contact and email_contact and phone_contact.pk == email_contact.pk:
+        return phone_contact
+    # Only the browser that created this phone-only contact may complete it.
+    if (phone_contact and phone_contact.pk == callback_contact_id and not phone_contact.email
+            and not email_contact and phone_contact.full_name.casefold() == full_name.casefold()
+            and not phone_contact.leads.exclude(source="HOMEPAGE_POPUP").exists()):
+        phone_contact.email = email
+        phone_contact.save(update_fields=["email"])
         return phone_contact
     errors = {}
     if phone_contact:
@@ -526,12 +533,12 @@ def enquiry_contact(*, full_name, phone_number, email, city):
     )
 
 
-def create_website_enquiry(*, data, link):
+def create_website_enquiry(*, data, link, callback_contact_id=None):
     """Create a public enquiry and resolve its contact as one transaction."""
     with transaction.atomic():
         contact = enquiry_contact(
             phone_number=data["phone_number"], full_name=data["full_name"],
-            email=data["email"], city=data["city"],
+            email=data["email"], city=data["city"], callback_contact_id=callback_contact_id,
         )
         lead = Lead.objects.create(
             contact=contact, trip=data["trip"], group_size=data["group_size"],

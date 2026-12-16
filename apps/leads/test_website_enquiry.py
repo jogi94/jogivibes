@@ -31,6 +31,17 @@ class WebsiteEnquiryTests(TestCase):
         self.schedule = TripSchedule.objects.create(trip=self.trip, joining_point="Pokhara", start_date=day, end_date=day + timedelta(days=6), status=TripScheduleStatus.PUBLISHED)
         self.data = {"full_name": "Traveller", "phone_number": "9876543210", "email": "traveller@example.com", "trip": str(self.trip.pk), "group_size": "1", "joining_point": "Pokhara", "preferred_departure_month": day.strftime("%Y-%m"), "preferred_schedule": str(self.schedule.pk), "consent": "on"}
 
+    def test_only_original_callback_session_can_complete_phone_only_contact(self):
+        callback = {"kind": "unsure", "phone_number": self.data["phone_number"], "full_name": "Traveller"}
+        self.assertEqual(self.client.post(reverse("home"), callback).status_code, 200)
+        url = reverse("leads:website_enquiry")
+        self.assertIn("phone_number", Client().post(url, self.data, REMOTE_ADDR="192.0.2.1").context["form"].errors)
+        self.assertEqual(Contact.objects.get().email, "")
+        self.assertEqual(self.client.post(url, self.data).status_code, 302)
+        self.assertEqual(Contact.objects.get().email, self.data["email"])
+        self.assertEqual(Lead.objects.count(), 2)
+        self.assertEqual(len(mail.outbox), 1)
+
     def test_wizard_preselects_trip_and_schedule_without_locking_trip(self):
         form_url = reverse("leads:website_enquiry")
         response = self.client.get(form_url)
@@ -180,7 +191,7 @@ class WebsiteEnquiryTests(TestCase):
         )
         receipt_url = reverse("leads:website_enquiry_success")
         response = self.client.post(reverse("leads:website_enquiry"), self.data)
-        self.assertIn("__all__", response.context["form"].errors)
+        self.assertIn("phone_number", response.context["form"].errors)
         self.assertNotContains(response, "other@example.com")
         self.assertFalse(Lead.objects.exists())
         self.assertRedirects(self.client.post(receipt_url), reverse("leads:website_enquiry"))
@@ -226,7 +237,7 @@ class WebsiteEnquiryTests(TestCase):
         self.assertEqual(Lead.objects.filter(contact=contact).count(), 2)
         self.assertEqual(len(mail.outbox), 2)
 
-    def test_partial_phone_or_email_matches_are_rejected_without_revealing_matches(self):
+    def test_partial_matches_identify_the_conflicting_field_without_exposing_contact_details(self):
         url = reverse("leads:website_enquiry")
         self.client.post(url, self.data)
         for change, matched_field in (
@@ -235,10 +246,10 @@ class WebsiteEnquiryTests(TestCase):
         ):
             cache.clear()
             response = self.client.post(url, {**self.data, **change, "full_name": "Rohit"})
-            self.assertIn("__all__", response.context["form"].errors)
-            self.assertNotIn("email", response.context["form"].errors)
-            self.assertNotIn("phone_number", response.context["form"].errors)
-            self.assertContains(response, "Please contact our team to continue.")
+            self.assertEqual(set(response.context["form"].errors), {matched_field})
+            for field in change:
+                self.assertNotContains(response, self.data[field])
+            self.assertNotContains(response, 'value="Traveller"')
         self.assertEqual(Lead.objects.get().contact.full_name, "Traveller")
         self.assertEqual(Contact.objects.count(), 1)
         self.assertEqual(len(mail.outbox), 1)
