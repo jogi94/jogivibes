@@ -3,7 +3,7 @@
 from django.urls import reverse
 
 from apps.trips.enums import Season
-from apps.trips.selectors import get_trip_categories
+from apps.trips.selectors import get_trip_categories, show_events
 
 
 def published_categories():
@@ -109,9 +109,12 @@ def allowed(user, validator):
     raise ValueError(f"Unknown menu validator: {validator!r}")
 
 
-def get_menu(user, menu_name):
+def get_menu(request, menu_name):
+    user = request.user
     result = []
     for entry in MENUS.get(menu_name, ()):
+        if entry.get("url_name") == "events" and not show_events(request):
+            continue
         if not all(allowed(user, rule) for rule in entry.get("validators", ())):
             continue
         item = dict(entry)

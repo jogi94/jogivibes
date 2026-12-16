@@ -114,6 +114,7 @@ class TripAdmin(TrackedModelAdminMixin, admin.ModelAdmin):
             {
                 "fields": (
                     "status",
+                    "is_event",
                     "is_featured",
                     "category",
                     "difficulty",
