@@ -66,7 +66,7 @@ class ItineraryWorkflowTests(TestCase):
         cache.clear()
         schedule = self.schedule("Gorakhpur", -1)
         page = self.trip.get_absolute_url()
-        self.assertContains(self.client.get(page), "Get itinerary")
+        self.assertContains(self.client.get(page), 'data-booking-intent="itinerary"')
         response = self.client.post(page, {
             "full_name": "Visitor", "phone_number": "9876543210", "email": "visitor@example.test",
             "group_size": 1, "joining_point": "Gorakhpur", "preferred_schedule": schedule.pk,
