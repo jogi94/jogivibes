@@ -1,29 +1,46 @@
 {% load static %}
 <div class="trip-page">
-  <div class="trip-heading-nav">
-    <div class="trip-toolbar">
-      <a class="trip-back" href="{% url 'trips:list' %}"><i class="ti ti-arrow-left" aria-hidden="true"></i> Back</a>
+  <header class="trip-heading">
+    <div class="trip-heading-title-row">
+      <h1>{{ trip.name }}</h1>
       <div class="trip-heading-actions">
         <button type="button" id="trip-share" aria-label="Share trip" title="Share trip"><i class="ti ti-share" aria-hidden="true"></i></button>
         <button type="button" id="trip-wishlist" data-trip="{{ trip.slug }}" aria-label="Wishlist" title="Add to wishlist" aria-pressed="false"><i class="ti ti-heart" aria-hidden="true"></i></button>
       </div>
     </div>
-    <nav class="trip-crumb" aria-label="Breadcrumb">
-      <a href="{% url 'home' %}">Home</a><span aria-hidden="true">›</span>
-      <a href="{% url 'trips:list' %}">Trips</a><span aria-hidden="true">›</span>
-      <span aria-current="page">{{ trip.name }}</span>
-    </nav>
-  </div>
-  <header class="trip-heading">
-    <h1>{{ trip.name }}</h1>
-    <p class="trip-heading-meta"><span><i class="ti ti-map-pin" aria-hidden="true"></i> {{ trip.destination }}</span>{% if trip.category %}<span>{{ trip.category }}</span>{% endif %}</p>
+    <p class="trip-heading-meta"><span><i class="ti ti-map-pin" aria-hidden="true"></i> {{ trip.destination.country }}</span>{% if trip.category %}<span>{{ trip.category }}</span>{% endif %}</p>
     <p class="trip-action-message" id="trip-action-message" role="status" aria-live="polite"></p>
     {% if user.is_staff %}<p class="trip-admin"><a href="{% url 'trips:trip_update' trip.slug %}">Edit trip</a>{% if perms.trips.delete_trip %} · <a href="{% url 'trips:trip_delete' trip.slug %}">Delete trip</a>{% endif %}</p>{% endif %}
   </header>
-  {% if trip.detail_images %}
+  {% if trip.status == 'published' %}
+  <aside class="trip-mobile-booking" aria-label="Quick trip booking">
+    <div class="trip-mobile-booking-summary">
+      {% if pokhara_price %}<p class="trip-price-label">From Pokhara</p><p class="trip-price-value">₹{{ pokhara_price|floatformat:0 }} <span>/ person</span></p>{% else %}<p class="trip-price-note">Plan your trip</p>{% endif %}
+      {% with next_departure=trip_departures.0 %}{% if next_departure %}<p class="trip-mobile-next-departure">Next departure · {{ next_departure.label }}</p>{% endif %}{% endwith %}
+    </div>
+    <div class="trip-mobile-booking-actions">
+      <a class="trip-itinerary-button" data-get-itinerary data-booking-intent="booking" href="{% url 'leads:website_enquiry' %}?trip={{ trip.pk }}">Book now</a>
+      <div class="trip-secondary-actions">
+        <a class="trip-itinerary-button trip-price-action-secondary" href="{% url 'leads:website_enquiry' %}?trip={{ trip.pk }}">Enquire</a>
+        {% if has_downloadable_itinerary %}<a class="trip-itinerary-button trip-price-action-secondary" data-get-itinerary data-booking-intent="itinerary" href="{% url 'leads:website_enquiry' %}?trip={{ trip.pk }}">Download itinerary</a>{% endif %}
+      </div>
+    </div>
+  </aside>
+  {% endif %}
+  {% if trip.detail_images or trip.web_video %}
+  {% if trip.web_video %}{% with gallery_count=trip.detail_images|length|add:1 %}
+  <div class="trip-gallery {% if gallery_count >= 5 %}trip-gallery-count-5{% else %}trip-gallery-count-{{ gallery_count }}{% endif %}">
+    <div class="trip-gallery-video"><video autoplay muted loop playsinline preload="metadata"{% if trip.detail_images %} poster="{{ trip.detail_images.0.display_url }}"{% endif %} aria-label="{{ trip.name }} video"><source src="{{ trip.web_video.url }}" type="video/mp4"></video><button type="button" class="trip-video-expand" aria-label="Enlarge trip video">⛶</button></div>
+    {% for photo in trip.detail_images|slice:":4" %}<a class="trip-gallery-photo" href="{{ photo.display_url }}" aria-label="Enlarge {{ photo.caption|default:trip.name }}"><img src="{{ photo.display_url }}" alt="{{ photo.caption|default:trip.name }}" loading="lazy" decoding="async"></a>{% endfor %}
+  </div>{% endwith %}
+  {% else %}
   <div class="trip-gallery {% if trip.detail_images|length >= 5 %}trip-gallery-count-5{% else %}trip-gallery-count-{{ trip.detail_images|length }}{% endif %}">
-    {% for photo in trip.detail_images|slice:":5" %}<img src="{{ photo.display_url }}" alt="{{ photo.caption|default:trip.name }}" {% if forloop.first %}fetchpriority="high"{% else %}loading="lazy" decoding="async"{% endif %}>{% endfor %}
+    {% for photo in trip.detail_images|slice:":5" %}<a class="trip-gallery-photo" href="{{ photo.display_url }}" aria-label="Enlarge {{ photo.caption|default:trip.name }}"><img src="{{ photo.display_url }}" alt="{{ photo.caption|default:trip.name }}" {% if forloop.first %}fetchpriority="high"{% else %}loading="lazy" decoding="async"{% endif %}></a>{% endfor %}
   </div>
+  {% endif %}
+  <dialog class="trip-photo-dialog" aria-label="Enlarged trip photo"><button type="button" class="trip-photo-close" aria-label="Close enlarged photo">×</button><img alt=""></dialog>
+  {% if trip.web_video %}<dialog class="trip-video-dialog" aria-label="Enlarged trip video"><button type="button" class="trip-video-close" aria-label="Close enlarged video">×</button><div class="trip-video-dialog-content"></div></dialog>{% endif %}
+  <script src="{% static 'core/js/trip-gallery.js' %}?v=2" defer></script>
   {% endif %}
   <div class="trip-layout">
     <div class="trip-main">
@@ -57,9 +74,12 @@
           <div class="trip-price-divider"></div>
           {% if has_downloadable_itinerary %}<p class="trip-price-note">Get the full itinerary for your trip.</p>{% endif %}
           <a class="trip-itinerary-button trip-price-action" data-get-itinerary data-booking-intent="booking" href="{% url 'leads:website_enquiry' %}?trip={{ trip.pk }}">Book now</a>
-          {% if has_downloadable_itinerary %}
-            <a class="trip-itinerary-button trip-price-action trip-price-action-secondary" data-get-itinerary data-booking-intent="itinerary" href="{% url 'leads:website_enquiry' %}?trip={{ trip.pk }}">Download itinerary</a>
-          {% endif %}
+          <div class="trip-secondary-actions">
+            <a class="trip-itinerary-button trip-price-action-secondary" href="{% url 'leads:website_enquiry' %}?trip={{ trip.pk }}">Enquire</a>
+            {% if has_downloadable_itinerary %}
+              <a class="trip-itinerary-button trip-price-action-secondary" data-get-itinerary data-booking-intent="itinerary" href="{% url 'leads:website_enquiry' %}?trip={{ trip.pk }}">Download itinerary</a>
+            {% endif %}
+          </div>
         </section>
         {% if trip_departures %}
           <section class="trip-departures-card" aria-labelledby="trip-departures-title">

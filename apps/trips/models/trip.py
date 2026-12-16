@@ -34,6 +34,8 @@ class TripCategory(TrackedModel):
 
 class Trip(TrackedModel):
     is_event = models.BooleanField(default=False, verbose_name="Event listing")
+    is_featured = models.BooleanField(default=True, verbose_name="Show in Featured adventures",
+                                      help_text="Published trips appear on the homepage when selected.")
     name = models.CharField(max_length=255)
     slug = models.SlugField(max_length=280, unique=True)
     category = models.ForeignKey("trips.TripCategory", on_delete=models.PROTECT, related_name="trips",
@@ -45,6 +47,8 @@ class Trip(TrackedModel):
     seasons = ArrayField(models.CharField(max_length=20, choices=Season.choices), default=list, blank=True)
     duration_days = models.PositiveSmallIntegerField()
     max_altitude_m = models.PositiveIntegerField(null=True, blank=True)
+    video = models.FileField(upload_to="trips/videos/original/%Y/%m/", blank=True)
+    web_video = models.FileField(upload_to="trips/videos/web/%Y/%m/", blank=True, editable=False)
 
     class Meta:
         ordering = ["name"]

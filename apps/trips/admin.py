@@ -90,7 +90,7 @@ class TripAdmin(TrackedModelAdminMixin, admin.ModelAdmin):
         "max_altitude_m",
         "modified",
     )
-    list_filter = ("status", "difficulty", SeasonListFilter)
+    list_filter = ("status", "is_featured", "difficulty", SeasonListFilter)
     search_fields = ("name", "slug", "destination__name")
     prepopulated_fields = {"slug": ("name",)}
     list_select_related = ("destination",)
@@ -114,6 +114,7 @@ class TripAdmin(TrackedModelAdminMixin, admin.ModelAdmin):
             {
                 "fields": (
                     "status",
+                    "is_featured",
                     "category",
                     "difficulty",
                     "seasons",

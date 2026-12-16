@@ -1,4 +1,10 @@
 from django import forms
+from django.core.files import File
+from django.core.files.uploadedfile import UploadedFile
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
 
 from apps.trips.enums import Season
 from apps.trips.models import PackageItem, Trip
@@ -34,6 +40,51 @@ class TripForm(forms.ModelForm):
         widget=MultipleImageInput(attrs={"accept": "image/*"}),
     )
 
+    def clean_video(self):
+        video = self.cleaned_data.get("video")
+        if not isinstance(video, UploadedFile):
+            if video is False:
+                self.instance.web_video = ""
+            return video
+        if Path(video.name).suffix.lower() not in (".mp4", ".mov", ".webm", ".m4v"):
+            raise forms.ValidationError("Choose an MP4, MOV or WebM video.")
+        if not shutil.which("ffmpeg"):
+            raise forms.ValidationError("Video processing is unavailable. Install FFmpeg and try again.")
+        try:
+            with tempfile.TemporaryDirectory(prefix="trip-video-") as directory:
+                source = Path(directory) / "source"
+                output = Path(directory) / "optimized.mp4"
+                with source.open("wb") as destination:
+                    for chunk in video.chunks():
+                        destination.write(chunk)
+                subprocess.run(["ffmpeg", "-nostdin", "-y", "-v", "error", "-i", str(source),
+                    "-map", "0:v:0", "-an", "-vf", "scale='min(1280,iw)':-2,fps=24",
+                    "-c:v", "libx264", "-preset", "fast", "-crf", "28",
+                    "-movflags", "+faststart", str(output)], check=True, timeout=300,
+                    stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+                self._optimized_video = tempfile.SpooledTemporaryFile(max_size=8 * 1024 * 1024)
+                with output.open("rb") as encoded:
+                    shutil.copyfileobj(encoded, self._optimized_video)
+                self._optimized_video.seek(0)
+                self._optimized_video_name = Path(video.name).stem + ".mp4"
+                video.seek(0)
+        except (OSError, subprocess.SubprocessError):
+            raise forms.ValidationError("The video could not be processed. Please try another file.")
+        return video
+
+    def save(self, commit=True):
+        instance = super().save(commit=False)
+        optimized = getattr(self, "_optimized_video", None)
+        if optimized is not None:
+            try:
+                instance.web_video.save(self._optimized_video_name, File(optimized), save=False)
+            finally:
+                optimized.close()
+        if commit:
+            instance.save()
+            self.save_m2m()
+        return instance
+
     class Meta:
         model = Trip
         fields = (
@@ -41,12 +92,14 @@ class TripForm(forms.ModelForm):
             "slug",
             "category",
             "status",
+            "is_featured",
             "description",
             "destination",
             "difficulty",
             "seasons",
             "duration_days",
             "max_altitude_m",
+            "video",
         )
 
 

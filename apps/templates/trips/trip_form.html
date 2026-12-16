@@ -32,6 +32,13 @@
                     {{ form.status }}{{ form.status.errors }}
                     {% if form.status.help_text %}<small>{{ form.status.help_text }}</small>{% else %}<small>Set the current status of this {% if is_event_form %}event{% else %}trip{% endif %}.</small>{% endif %}
                 </div>
+                {% if not is_event_form %}
+                <div class="trip-form-field">
+                    <label for="{{ form.is_featured.id_for_label }}">{{ form.is_featured }} Show in Featured adventures</label>
+                    {{ form.is_featured.errors }}
+                    <small>Published trips appear in the homepage Featured adventures section when selected.</small>
+                </div>
+                {% endif %}
             </div>
         </section>
 
@@ -79,6 +86,11 @@
                     <label for="{{ form.images.id_for_label }}">Upload images</label>
                     {{ form.images }}{{ form.images.errors }}
                     {% if form.images.help_text %}<small>{{ form.images.help_text }}</small>{% endif %}
+                </div>
+                <div class="trip-form-field">
+                    <label for="{{ form.video.id_for_label }}">Trip video (optional)</label>
+                    {{ form.video }}{{ form.video.errors }}
+                    <small>Upload an MP4, MOV or WebM. A smaller, muted web copy is created automatically.</small>
                 </div>
                 {% if existing_images %}
                 <div class="trip-form-existing-images" aria-label="Current trip images">
