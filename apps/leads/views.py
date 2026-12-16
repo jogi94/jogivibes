@@ -24,6 +24,7 @@ from django.shortcuts import get_object_or_404, render
 from django.views import View
 from django.views.decorators.cache import never_cache
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.decorators import method_decorator
 from apps.leads.email_verification import email_fingerprint, send_verification_email
 from apps.leads.forms import (
@@ -143,6 +144,16 @@ class WebsiteEnquiryView(FormView):
         context["trip_locked"] = link is not None
         context["locked_trip"] = link.trip if link else None
         context["wizard_step"] = 2 if self.get_selected_trip() else 1
+        selected_trip = self.get_selected_trip()
+        referrer = self.request.META.get("HTTP_REFERER", "")
+        if not url_has_allowed_host_and_scheme(
+            referrer, allowed_hosts={self.request.get_host()}, require_https=self.request.is_secure(),
+        ):
+            referrer = ""
+        context["enquiry_back_url"] = referrer or (
+            reverse("trips:trip_detail", args=[selected_trip.slug]) if selected_trip else reverse("home")
+        )
+        context["back_to_referrer"] = selected_trip is not None and not link
         form = context["form"]
         if form.is_bound and isinstance(form, PublicEnquiryWizardForm):
             if form.errors.keys() & {"trip"}:

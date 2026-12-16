@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Enquiry | Jogi Vibes</title>
     <link rel="stylesheet" href="{% static 'core/css/enquiry-wizard.css' %}?v=3">
-    <script src="{% static 'core/js/enquiry-wizard.js' %}?v=6" defer></script>
+    <script src="{% static 'core/js/enquiry-wizard.js' %}?v=7" defer></script>
 </head>
 <body>
     <main class="enquiry">
@@ -26,7 +26,7 @@
                     <li>Travel plans</li>
                     <li>Contact</li>
                 </ol>
-                <form method="post" autocomplete="off" data-enquiry-wizard data-start-step="{{ wizard_step }}"{% if trip_locked %} data-locked-trip="{{ locked_trip.pk }}"{% endif %}>
+                <form method="post" autocomplete="off" data-enquiry-wizard data-start-step="{{ wizard_step }}" data-back-url="{{ enquiry_back_url }}" data-back-to-referrer="{{ back_to_referrer|yesno:'true,false' }}"{% if trip_locked %} data-locked-trip="{{ locked_trip.pk }}"{% endif %}>
                     {% csrf_token %}
                     {{ form.website }}
                     {{ form.website.errors }}

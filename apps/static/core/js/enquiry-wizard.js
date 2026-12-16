@@ -13,6 +13,8 @@
     const next = form.querySelector('[data-next]');
     const send = form.querySelector('[data-send]');
     const lockedTripId = form.dataset.lockedTrip;
+    const backUrl = form.dataset.backUrl;
+    const backToReferrer = form.dataset.backToReferrer === "true";
     const firstStep = lockedTripId ? 2 : 1;
     const tripChoice = () => form.querySelector('[name="trip"]:checked');
     let tripId = lockedTripId || tripChoice()?.value;
@@ -102,7 +104,13 @@
             syncDepartures();
         }
     });
-    back.addEventListener('click', () => showStep(step - 1));
+    back.addEventListener('click', () => {
+        if (step === 2 && backToReferrer && backUrl) {
+            window.location.assign(backUrl);
+            return;
+        }
+        showStep(step - 1);
+    });
     next.addEventListener('click', advance);
     form.addEventListener('submit', event => {
         if (step < 3) {
