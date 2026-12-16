@@ -21,7 +21,6 @@ document.addEventListener("DOMContentLoaded", () => {
             dialog.showModal();
         });
     });
-    dialog.querySelector(".trip-photo-close").addEventListener("click", () => dialog.close());
     dialog.querySelector(".trip-photo-prev").addEventListener("click", () => showPhoto(activePhoto - 1));
     dialog.querySelector(".trip-photo-next").addEventListener("click", () => showPhoto(activePhoto + 1));
     dialog.addEventListener("click", event => { if (event.target === dialog) dialog.close(); });
