@@ -3,7 +3,10 @@
 <header class="site-header{% if light_navigation %} site-header--light{% endif %}">
 <nav class="site-navbar" aria-label="Primary">
   <div class="site-navbar__container">
-    <a class="site-navbar__brand" href="{% url 'home' %}">JOGI VIBES</a>
+    <div class="site-navbar__brand-lockup">
+      <a class="site-navbar__brand" href="{% url 'home' %}">JOGI VIBES</a>
+      <span class="site-navbar__tagline">GO BEYOND THE TRAIL</span>
+    </div>
     <div class="desktop-navigation">
       {% for group in public_menu %}
         <div class="nav-group">
