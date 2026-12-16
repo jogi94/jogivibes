@@ -503,16 +503,21 @@ def enquiry_contact(*, full_name, phone_number, email, city):
     phone_contact = Contact.objects.filter(phone_number=phone_number).first()
     matching_email_contacts = Contact.objects.filter(email__iexact=email).exclude(email="")
     if matching_email_contacts.count() > 1:
-        raise ValidationError(
-            "We couldn't safely match these contact details. Please contact our team to continue."
-        )
+        raise ValidationError({"email": "We found multiple contacts with this email address. Please contact our team for help."})
     email_contact = matching_email_contacts.first()
     if phone_contact and email_contact and phone_contact.pk == email_contact.pk:
         return phone_contact
-    if phone_contact or email_contact:
-        raise ValidationError(
-            "We couldn't safely match these contact details. Please contact our team to continue."
+    errors = {}
+    if phone_contact:
+        errors["phone_number"] = (
+            "This phone number is already associated with a different email address. Please use the matching email or contact our team."
+            if phone_contact.email else
+            "This phone number is already associated with an existing contact. Please contact our team for help."
         )
+    if email_contact:
+        errors["email"] = "This email address is already associated with a different phone number. Please use the matching phone number or contact our team."
+    if errors:
+        raise ValidationError(errors)
     return Contact.objects.create(
         full_name=full_name,
         phone_number=phone_number,
@@ -534,7 +539,11 @@ def create_website_enquiry(*, data, link):
             assigned_to_id=link.created_by_id if link else None,
             source="WEBSITE", preferred_schedule=data["preferred_schedule"],
             preferred_departure_month=data["preferred_departure_month"],
-            preferred_departure_date=getattr(data["preferred_schedule"], "start_date", None) or data.get("visit_start"),
+            preferred_departure_date=(
+                getattr(data["preferred_schedule"], "start_date", None)
+                or data.get("preferred_departure_date")
+                or data.get("visit_start")
+            ),
             notes=data["message"],
         )
     return lead

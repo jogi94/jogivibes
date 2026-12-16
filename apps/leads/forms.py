@@ -16,6 +16,7 @@ from apps.trips.models import Trip
 from apps.trips.enums import TripStatus
 from apps.leads.utils import normalize_phone_number
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 from django.contrib.auth import get_user_model
 from apps.trips.models import Package
 
@@ -147,6 +148,104 @@ class WebsiteEnquiryForm(forms.Form):
             return normalize_phone_number(self.cleaned_data["phone_number"])
         except ValidationError as error:
             raise forms.ValidationError(error.messages)
+
+
+class PublicEnquiryWizardForm(WebsiteEnquiryForm):
+    travel_timing = forms.ChoiceField(
+        label="Choose a departure",
+        choices=[
+            ("scheduled", "Upcoming departures"),
+            ("date", "Select your own date"),
+        ],
+        widget=forms.RadioSelect,
+    )
+    scheduled_departure = forms.ModelChoiceField(
+        label="Departure Date", queryset=TripSchedule.objects.none(),
+        empty_label="Select a departure", required=False,
+    )
+    travel_date = forms.DateField(
+        label="Preferred travel date", required=False, input_formats=["%Y-%m-%d"],
+        widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+    )
+    travel_month = forms.DateField(
+        label="Preferred travel month", required=False, input_formats=["%Y-%m"],
+        widget=forms.DateInput(format="%Y-%m", attrs={"type": "month", "placeholder": "YYYY-MM"}),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        trip_field = self.fields["trip"]
+        trip_field.empty_label = None
+        trip_field.widget = forms.RadioSelect(choices=trip_field.choices)
+        self.fields["trip"].label = "Which trip are you interested in?"
+        self.fields["group_size"].label = "How many people are travelling?"
+        self.fields["city"].label = "City (optional)"
+        self.fields["message"].label = "Anything else we should know? (optional)"
+        for name, autocomplete in (("full_name", "name"), ("phone_number", "tel"),
+                                   ("email", "email"), ("city", "address-level2")):
+            self.fields[name].widget.attrs["autocomplete"] = autocomplete
+
+        self.legacy_submission = self.is_bound and "travel_timing" not in self.data
+        if self.legacy_submission:
+            self.fields["travel_timing"].required = False
+            self.fields["scheduled_departure"].disabled = True
+            self.initial.pop("scheduled_departure", None)
+            return
+
+        timing = self.data.get("travel_timing") if self.is_bound else self.initial.get("travel_timing")
+        # Accept submissions from older copies of the public form.
+        if timing == "month":
+            self.fields["travel_timing"].choices += [("month", "I know the month")]
+        elif timing == "flexible":
+            self.fields["travel_timing"].choices += [("flexible", "My dates are flexible")]
+        for name in ("joining_point", "preferred_departure_month", "preferred_schedule"):
+            self.fields[name].required = False
+            self.fields[name].disabled = True
+            self.initial.pop(name, None)
+        departure = self.fields["scheduled_departure"]
+        departure.queryset = enquiry_schedules_for_trip(self["trip"].value())
+        departure.label_from_instance = lambda schedule: " · ".join(filter(None, (
+            schedule.start_date.strftime("%d %B %Y"), schedule.joining_point,
+        )))
+        for name, active_mode in (("scheduled_departure", "scheduled"),
+                                  ("travel_date", "date"), ("travel_month", "month")):
+            if self.is_bound and timing != active_mode:
+                self.fields[name].disabled = True
+                self.initial.pop(name, None)
+        today = timezone.localdate()
+        self.fields["travel_date"].widget.attrs["min"] = today.isoformat()
+        self.fields["travel_month"].widget.attrs["min"] = today.strftime("%Y-%m")
+
+    def clean(self):
+        data = super().clean()
+        if self.legacy_submission:
+            return data
+
+        timing = data.get("travel_timing")
+        today = timezone.localdate()
+        data["preferred_departure_month"] = None
+        data["preferred_schedule"] = None
+        if timing == "scheduled" and "scheduled_departure" in data:
+            schedule = data["scheduled_departure"]
+            if not schedule:
+                self.add_error("scheduled_departure", "Choose an upcoming departure for this trip.")
+            else:
+                data["preferred_schedule"] = schedule
+                data["preferred_departure_month"] = schedule.start_date.replace(day=1)
+        elif timing == "date" and "travel_date" in data:
+            travel_date = data["travel_date"]
+            if not travel_date or travel_date < today:
+                self.add_error("travel_date", "Choose today or a future travel date.")
+                return data
+            data["preferred_departure_date"] = travel_date
+            data["preferred_departure_month"] = travel_date.replace(day=1)
+        elif timing == "month" and "travel_month" in data:
+            travel_month = data["travel_month"]
+            if not travel_month or travel_month < today.replace(day=1):
+                self.add_error("travel_month", "Choose this month or a future month.")
+            else:
+                data["preferred_departure_month"] = travel_month
+        return data
 
 
 class KumbhEnquiryForm(WebsiteEnquiryForm):

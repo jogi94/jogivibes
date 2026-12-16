@@ -39,7 +39,11 @@ class EnquiryLinkTests(TestCase):
         visitor = Client()
         page = visitor.get(url)
         self.assertEqual(page.context["form"]["trip"].value(), self.trip.pk)
-        result = visitor.post(url, self.data)
+        self.assertContains(page, 'data-start-step="2"')
+        self.assertNotContains(page, "Change trip")
+        wizard_data = {**self.data, "travel_timing": "flexible"}
+        del wizard_data["trip"]
+        result = visitor.post(url, wizard_data)
         self.assertEqual(result.status_code, 302)
         lead = Lead.objects.get()
         self.assertEqual(lead.trip, self.trip)
@@ -47,6 +51,9 @@ class EnquiryLinkTests(TestCase):
         self.assertEqual(lead.assigned_to, self.staff)
         self.assertEqual(lead.enquiry_link.campaign_name, "Winter")
         self.assertEqual(lead.enquiry_link.reference_name, "Guide")
+        self.assertIsNone(lead.preferred_departure_month)
+        self.assertIsNone(lead.preferred_departure_date)
+        self.assertIsNone(lead.preferred_schedule)
 
     @override_settings(PUBLIC_ENQUIRY_ONLY=True)
     def test_legacy_link_preserves_query_and_works_without_login(self):

@@ -1,0 +1,165 @@
+:root {
+    color-scheme: light;
+    font-family: system-ui, sans-serif;
+    color: #1d382f;
+    background: #f3efe5;
+    --pine: #194c3b;
+    --muted: #52665c;
+    --line: #bdc8bc;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+[hidden] { display: none !important; }
+a { color: var(--pine); }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 2px solid #366c56;
+    outline-offset: 3px;
+}
+
+.enquiry {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+    min-height: 100vh;
+}
+
+.enquiry-art {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: clamp(26px, 4vw, 64px);
+    color: #fffaf0;
+    background: linear-gradient(rgba(13, 36, 30, .38), rgba(13, 36, 30, .48)),
+                #33584e url("../art/valley.webp") center / cover;
+    height: 100vh;
+    position: sticky;
+    top: 0;
+}
+
+.enquiry-main {
+    width: min(100%, 680px);
+    margin-inline: auto;
+    padding: clamp(28px, 6vw, 72px);
+}
+
+.enquiry-brand {
+    color: inherit;
+    font: 700 20px Georgia, serif;
+    text-decoration: none;
+}
+
+.enquiry-brand:hover { text-decoration: underline; }
+.enquiry-brand:focus-visible { outline-color: currentColor; }
+
+.enquiry h1 {
+    margin: .28em 0 0;
+    font: 500 clamp(32px, 4.6vw, 64px) / 1.05 Georgia, serif;
+    letter-spacing: -.035em;
+}
+
+.enquiry h2 {
+    margin: 0 0 16px;
+    font: 500 clamp(25px, 3vw, 34px) / 1.14 Georgia, serif;
+}
+
+.enquiry p { color: var(--muted); line-height: 1.55; }
+.enquiry-intro { max-width: 42ch; margin-block: 0 26px; }
+
+.enquiry-progress {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 0 0 27px;
+    padding: 0;
+    list-style: none;
+}
+.enquiry-progress li {
+    border-top: 3px solid var(--line);
+    padding-top: 7px;
+    color: var(--muted);
+    font-size: 13px;
+}
+.enquiry-progress [aria-current], .enquiry-progress .is-complete { border-color: var(--pine); }
+.enquiry-progress [aria-current] { color: var(--pine); font-weight: 700; }
+
+.enquiry-options { border: 0; padding: 0; margin: 0 0 20px; min-inline-size: 0; }
+.enquiry-options legend, .enquiry-field label { margin-bottom: 7px; font-weight: 600; }
+.enquiry-options [data-timing-field] { margin-top: 12px; }
+.enquiry-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 50px;
+    margin-top: 8px;
+    padding: 9px 14px;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: #faf8f1;
+    cursor: pointer;
+}
+.enquiry-option:has(:checked) { border-color: var(--pine); background: #e4ece0; }
+.enquiry input[type="radio"], .enquiry input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+    margin: 0;
+    accent-color: var(--pine);
+}
+
+.enquiry-field { margin-bottom: 16px; min-width: 0; }
+.enquiry-field label { display: block; font-size: .925rem; }
+.enquiry-field input, .enquiry-field select, .enquiry-field textarea {
+    display: block;
+    width: 100%;
+    min-height: 46px;
+    padding: 9px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #faf8f1;
+    color: inherit;
+}
+.enquiry-field textarea { resize: vertical; }
+.enquiry-field input[type="number"] { width: 100px; }
+.enquiry-contact-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 14px; }
+
+.enquiry-trip-summary {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin-bottom: 20px;
+    padding: 12px 14px;
+    border-radius: 8px;
+    background: #e4ece0;
+}
+.enquiry-trip-summary span { color: var(--muted); font-size: .85rem; }
+.enquiry-consent { display: flex; align-items: flex-start; gap: 9px; padding-block: 6px; }
+.enquiry-actions { display: flex; gap: 10px; margin-top: 23px; }
+.enquiry-actions button { min-height: 48px; padding: 10px 19px; border: 1px solid var(--pine); border-radius: 8px; font-weight: 650; }
+.enquiry-primary { flex: 1; background: var(--pine); color: #fff; }
+.enquiry-primary:hover { background: #123c2e; }
+.enquiry-back { background: transparent; color: var(--pine); }
+.enquiry .errorlist { padding-inline-start: 20px; margin-block: 8px; color: #8d2922; font-size: .9rem; }
+.enquiry [aria-invalid="true"] { border-color: #8d2922; }
+
+@media (max-width: 730px) {
+    .enquiry { grid-template-columns: 1fr; }
+    .enquiry-art {
+        position: static;
+        height: auto;
+        min-height: clamp(150px, 28vw, 210px);
+        padding: 22px 20px;
+        background-position: center, center 41%;
+    }
+    .enquiry-main { padding: 24px 20px 34px; }
+}
+
+@media (max-width: 480px) {
+    .enquiry-contact-fields { grid-template-columns: 1fr; }
+}
+
+.enquiry-date-help { margin: 0 0 14px; color: #52665d; line-height: 1.5; }

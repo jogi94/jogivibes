@@ -179,7 +179,12 @@ class PublicEnquiryTests(TestCase):
             with self.subTest(overrides=overrides):
                 cache.clear()
                 response = self.client.post(url, self.post_data(**overrides))
-                self.assertFormError(response.context["form"], None, "We couldn't safely match these contact details. Please contact our team to continue.")
+                if overrides["email"] == "different@example.com":
+                    self.assertFormError(response.context["form"], "phone_number",
+                        "This phone number is already associated with a different email address. Please use the matching email or contact our team.")
+                else:
+                    self.assertFormError(response.context["form"], "email",
+                        "This email address is already associated with a different phone number. Please use the matching phone number or contact our team.")
                 self.assertEqual(Lead.objects.count(), 2)
                 self.assertEqual(Contact.objects.count(), 1)
         self.assertEqual(send_email.call_count, 2)

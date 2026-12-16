@@ -31,6 +31,75 @@ class WebsiteEnquiryTests(TestCase):
         self.schedule = TripSchedule.objects.create(trip=self.trip, joining_point="Pokhara", start_date=day, end_date=day + timedelta(days=6), status=TripScheduleStatus.PUBLISHED)
         self.data = {"full_name": "Traveller", "phone_number": "9876543210", "email": "traveller@example.com", "trip": str(self.trip.pk), "group_size": "1", "joining_point": "Pokhara", "preferred_departure_month": day.strftime("%Y-%m"), "preferred_schedule": str(self.schedule.pk), "consent": "on"}
 
+    def test_wizard_preselects_trip_and_schedule_without_locking_trip(self):
+        form_url = reverse("leads:website_enquiry")
+        response = self.client.get(form_url)
+        self.assertContains(response, 'data-start-step="1"')
+        url = f"{form_url}?trip={self.trip.pk}&preferred_schedule={self.schedule.pk}"
+        response = self.client.get(url)
+        self.assertContains(response, 'data-start-step="2"')
+        self.assertNotContains(response, "Change trip")
+        self.assertFalse(response.context["form"]["travel_timing"].value())
+        self.assertContains(response, 'data-timing-field="scheduled" hidden')
+        self.assertContains(response, 'data-timing-field="date" hidden')
+        other = Trip.objects.create(
+            name="Other Trek", slug="other-trek", status=TripStatus.PUBLISHED,
+            destination=self.trip.destination, duration_days=3,
+        )
+        self.assertRedirects(self.client.post(url, {
+            **self.data, "trip": other.pk, "travel_timing": "date",
+            "travel_date": self.schedule.start_date.isoformat(),
+        }), reverse("leads:website_enquiry_success"))
+        lead = Lead.objects.get()
+        self.assertEqual(lead.trip, other)
+        self.assertIsNone(lead.preferred_schedule)
+        self.assertEqual(lead.preferred_departure_date, self.schedule.start_date)
+
+    def test_wizard_lists_and_saves_published_departures_for_the_selected_trip(self):
+        form_url = reverse("leads:website_enquiry")
+        url = f"{form_url}?trip={self.trip.pk}&preferred_schedule={self.schedule.pk}"
+        response = self.client.get(url)
+        self.assertContains(response, "Upcoming departures")
+        self.assertContains(response, "Select your own date")
+        self.assertContains(response, 'type="date"')
+        self.assertNotContains(response, "I know the month")
+        self.assertNotContains(response, "My dates are flexible")
+        self.assertContains(response, f"{self.schedule.start_date:%d %B %Y} · Pokhara")
+        self.assertEqual(response.context["form"]["scheduled_departure"].value(), self.schedule.pk)
+
+        other = Trip.objects.create(
+            name="Other Trek", slug="other-trek", status=TripStatus.PUBLISHED,
+            destination=self.trip.destination, duration_days=3,
+        )
+        data = {**self.data, "travel_timing": "scheduled", "scheduled_departure": self.schedule.pk}
+        result = self.client.post(url, {**data, "trip": other.pk})
+        self.assertIn("scheduled_departure", result.context["form"].errors)
+        self.assertFalse(Lead.objects.exists())
+
+        self.assertRedirects(self.client.post(url, data), reverse("leads:website_enquiry_success"))
+        lead = Lead.objects.get()
+        self.assertEqual(lead.preferred_schedule, self.schedule)
+        self.assertEqual(lead.preferred_departure_date, self.schedule.start_date)
+        self.assertEqual(lead.preferred_departure_month, self.schedule.start_date.replace(day=1))
+
+    def test_wizard_requires_a_date_only_for_fixed_date_mode(self):
+        form_url = reverse("leads:website_enquiry")
+        no_choice = self.client.post(form_url, {**self.data, "travel_timing": ""})
+        self.assertIn("travel_timing", no_choice.context["form"].errors)
+        response = self.client.post(form_url, {**self.data, "travel_timing": "date"})
+        self.assertContains(response, 'data-start-step="2"')
+        self.assertIn("travel_date", response.context["form"].errors)
+        self.assertFalse(Lead.objects.exists())
+
+        self.assertRedirects(self.client.post(form_url, {
+            **self.data, "travel_timing": "month",
+            "travel_month": self.schedule.start_date.strftime("%Y-%m"),
+        }), reverse("leads:website_enquiry_success"))
+        lead = Lead.objects.get()
+        self.assertEqual(lead.preferred_departure_month, self.schedule.start_date.replace(day=1))
+        self.assertIsNone(lead.preferred_departure_date)
+        self.assertIsNone(lead.preferred_schedule)
+
     def test_anonymous_enquiry_enters_staff_inbox_and_sends_verification(self):
         response = self.client.post(reverse("leads:website_enquiry"), self.data)
         self.assertRedirects(response, reverse("leads:website_enquiry_success"))
@@ -51,7 +120,7 @@ class WebsiteEnquiryTests(TestCase):
         self.assertContains(pending_receipt, "Our team will contact you about your trip.")
         self.assertContains(pending_receipt, f'<bdi>{self.data["email"]}</bdi>')
         self.assertContains(pending_receipt, f'href="{reverse("leads:website_enquiry")}">New enquiry</a>')
-        self.assertNotContains(pending_receipt, "Back to Jogi Vibes")
+        self.assertNotContains(pending_receipt, "Go to homepage")
         self.assertNotContains(Client().get(receipt_url), self.data["email"])
         self.assertEqual(self.client.get(status_url).json(), {"verified": False})
 
@@ -59,13 +128,16 @@ class WebsiteEnquiryTests(TestCase):
         email_browser = Client()
         self.assertContains(email_browser.get(confirmation_url), "Verify email")
         self.assertEqual(self.client.get(status_url).json(), {"verified": False})
-        self.assertContains(email_browser.post(confirmation_url), "Thank you for your enquiry!")
+        confirmation = email_browser.post(confirmation_url)
+        self.assertContains(confirmation, "Thank you for your enquiry!")
+        self.assertContains(confirmation, f'href="{reverse("home")}">Go to homepage</a>')
 
         status = self.client.get(status_url)
         self.assertEqual(status.json(), {"verified": True})
         self.assertIn("no-store", status.headers["Cache-Control"])
         receipt = self.client.get(receipt_url)
         self.assertContains(receipt, "Email verified</h1>")
+        self.assertContains(receipt, f'href="{reverse("home")}">Go to homepage</a>')
         self.assertContains(receipt, "Our team will contact you about your trip.")
         self.assertContains(receipt, f'href="{reverse("leads:website_enquiry")}"')
         self.assertNotContains(receipt, "Resend verification email")

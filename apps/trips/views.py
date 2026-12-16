@@ -1,6 +1,6 @@
 from django.forms import HiddenInput
 from django.views.generic.detail import SingleObjectMixin
-from apps.leads.forms import KumbhEnquiryForm
+from apps.leads.forms import KumbhEnquiryForm, WebsiteEnquiryForm
 from apps.leads.views import WebsiteEnquiryView
 from django.urls import reverse_lazy
 from django.views.generic import (
@@ -115,6 +115,7 @@ class TripListView(ListView):
 
 class TripDetailView(SingleObjectMixin, WebsiteEnquiryView):
     model = Trip
+    form_class = WebsiteEnquiryForm
     template_name = "trips/trip_detail.html"
     context_object_name = "trip"
     slug_field = "slug"

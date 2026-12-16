@@ -15,7 +15,7 @@ from apps.trips.annapurna_offer import ANNAPURNA_PRICES
 from apps.trips.models import Trip
 from apps.leads.models import Contact, Lead, EnquiryLink
 from apps.leads.permissions import get_accessible_leads, get_accessible_lead
-from apps.leads.selectors import get_enquiry_departure_schedules
+from apps.leads.selectors import enquiry_schedules_for_trip, get_enquiry_departure_schedules
 from django.core.exceptions import ValidationError
 from django.urls import reverse, reverse_lazy
 from django.shortcuts import redirect
@@ -29,7 +29,7 @@ from apps.leads.email_verification import email_fingerprint, send_verification_e
 from apps.leads.forms import (
     EnquiryLinkForm,
     LeadInteractionForm,
-    WebsiteEnquiryForm,
+    PublicEnquiryWizardForm,
     ManualAdvanceForm,
     LeadReassignmentForm,
     LeadOfferForm,
@@ -88,7 +88,7 @@ def legacy_enquiry(request):
 class WebsiteEnquiryView(FormView):
     """Accept public enquiries without modifying existing contact details."""
     template_name = "leads/website_enquiry.html"
-    form_class = WebsiteEnquiryForm
+    form_class = PublicEnquiryWizardForm
     success_url = reverse_lazy("leads:website_enquiry_success")
 
     def get_attribution(self):
@@ -117,7 +117,7 @@ class WebsiteEnquiryView(FormView):
     def get_initial(self):
         initial = super().get_initial()
         selected_trip = self.get_selected_trip()
-        initial["trip"] = selected_trip.pk if selected_trip else self.request.GET.get("trip", "")
+        initial["trip"] = selected_trip.pk if selected_trip else None
         schedule_id = self.request.GET.get("preferred_schedule", "")
         if selected_trip and schedule_id.isdigit():
             schedule = enquiry_schedules_for_trip(selected_trip.pk).filter(pk=schedule_id).first()
@@ -126,19 +126,32 @@ class WebsiteEnquiryView(FormView):
                     "joining_point": schedule.joining_point,
                     "preferred_departure_month": schedule.start_date.strftime("%Y-%m"),
                     "preferred_schedule": schedule.pk,
+                    "scheduled_departure": schedule.pk,
                 })
         return initial
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
-        kwargs["lock_trip"] = self.get_selected_trip() is not None
+        kwargs["lock_trip"] = self.get_attribution() is not None
         return kwargs
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["departure_schedules"] = get_enquiry_departure_schedules()
         context["light_navigation"] = True
-        context["trip_locked"] = self.get_selected_trip() is not None
+        link = self.get_attribution()
+        context["trip_locked"] = link is not None
+        context["locked_trip"] = link.trip if link else None
+        context["wizard_step"] = 2 if self.get_selected_trip() else 1
+        form = context["form"]
+        if form.is_bound and isinstance(form, PublicEnquiryWizardForm):
+            if form.errors.keys() & {"trip"}:
+                context["wizard_step"] = 2 if link else 1
+            elif form.errors.keys() & {"travel_timing", "scheduled_departure", "travel_date", "travel_month", "group_size",
+                                       "joining_point", "preferred_departure_month", "preferred_schedule"}:
+                context["wizard_step"] = 2
+            else:
+                context["wizard_step"] = 3
         context["invalid_enquiry_link"] = "ref" in self.request.GET and not self.get_attribution()
         return context
 
@@ -167,7 +180,11 @@ class WebsiteEnquiryView(FormView):
         try:
             lead = create_website_enquiry(data=data, link=link)
         except ValidationError as error:
-            form.add_error(None, error)
+            if hasattr(error, "error_dict"):
+                for field, errors in error.error_dict.items():
+                    form.add_error(field if field in form.fields else None, errors)
+            else:
+                form.add_error(None, error)
             return self.form_invalid(form)
         contact = lead.contact
         submitted_email = data["email"]
