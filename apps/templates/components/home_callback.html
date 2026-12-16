@@ -1,0 +1,34 @@
+{% load static %}
+{{ callback_options|json_script:"callback-options" }}
+<dialog id="callback" aria-labelledby="callback-title">
+    <div class="cb-layout">
+        <div class="cb-art" aria-hidden="true"></div>
+        <div class="cb-body">
+            <button type="button" class="cb-close" aria-label="Close enquiry">×</button>
+            <div class="cb-kicker">Plan with Jogi Vibes</div>
+            <h2 id="callback-title">Where to next?</h2>
+            <form method="post" action="{% url 'home' %}">
+                {% csrf_token %}
+                <input type="hidden" name="website">
+                <fieldset>
+                    <legend>What are you looking for?</legend>
+                    <div class="cb-choices">
+                        <label><input type="radio" name="kind" value="trek" data-art="{% static 'core/art/callback-trek.jpg' %}" checked><i class="ti ti-mountain" aria-hidden="true"></i>Trek</label>
+                        <label><input type="radio" name="kind" value="trip" data-art="{% static 'core/art/valley.webp' %}"><i class="ti ti-car" aria-hidden="true"></i>Trip</label>
+                        <label><input type="radio" name="kind" value="yatra" data-art="{% static 'core/art/river.webp' %}"><svg viewBox="0 0 32 32" aria-hidden="true" width="30" height="30" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" fill="none"><path d="M3 28h26M6 28V17h20v11M8 17l8-10 8 10M16 7V2l7 2-7 2M13 28v-6a3 3 0 0 1 6 0v6"/></svg>Yatra</label>
+                        <label><input type="radio" name="kind" value="unsure" data-art="{% static 'core/art/pilgrim.webp' %}"><i class="ti ti-compass" aria-hidden="true"></i>Not sure</label>
+                    </div>
+                </fieldset>
+                <label class="cb-place"><span>Choose a trek</span><select name="trip" required></select></label>
+                <div class="cb-contact">
+                    <label>Your name<input name="full_name" required minlength="2" maxlength="100" autocomplete="name" placeholder="Full name"></label>
+                    <label>WhatsApp number<input type="tel" name="phone_number" required maxlength="30" autocomplete="tel" placeholder="+91  Mobile number"></label>
+                </div>
+                <p role="alert" hidden></p>
+                <button class="cb-submit" type="submit">Request a callback <span aria-hidden="true">→</span></button>
+                <small>Our team will contact you about this enquiry.</small>
+            </form>
+            <p class="cb-success" role="status" tabindex="-1" hidden>Thanks! Our team will call you to help plan your trip.</p>
+        </div>
+    </div>
+</dialog>
