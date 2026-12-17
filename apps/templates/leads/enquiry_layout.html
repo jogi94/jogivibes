@@ -1,0 +1,23 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Enquiry{% endblock %} | Jogi Vibes</title>
+    <link rel="stylesheet" href="{% static 'core/css/enquiry-wizard.css' %}?v=5">
+    {% block head %}<script src="{% static 'core/js/enquiry-wizard.js' %}?v=8" defer></script>{% endblock %}
+</head>
+<body>
+    <main class="enquiry">
+        <header class="enquiry-art">
+            <a class="enquiry-brand" href="{% url 'home' %}">Jogi Vibes</a>
+            <span class="enquiry-tagline">GO BEYOND THE TRAIL</span>
+        </header>
+        <div class="enquiry-main">
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+    {% block extra %}{% endblock %}
+</body>
+</html>

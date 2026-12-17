@@ -2,8 +2,8 @@
 {% load static %}
 {% block title %}Jogi Vibes{% endblock %}
 {% block styles %}
-{% if callback_enabled %}<link rel="stylesheet" href="{% static 'core/css/callback.css' %}">{% endif %}
-<link href="{% static 'core/css/home.css' %}?v=26" rel="stylesheet">
+{% if callback_enabled %}<link rel="stylesheet" href="{% static 'core/css/callback.css' %}?v=2">{% endif %}
+<link href="{% static 'core/css/home.css' %}?v=30" rel="stylesheet">
 {% endblock %}
 
 {% block content %}
@@ -141,7 +141,7 @@
 {% block scripts %}
 {% if callback_enabled %}
 {% include "components/home_callback.html" %}
-<script src="{% static 'core/js/callback.js' %}?v=3"></script>
+<script src="{% static 'core/js/callback.js' %}?v=4"></script>
 {% endif %}
 <script src="{% static 'core/js/home.js' %}?v=11"></script>
 {% endblock %}

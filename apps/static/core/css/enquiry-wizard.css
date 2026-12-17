@@ -170,3 +170,41 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 
 .enquiry-date-help { margin: 0 0 14px; color: #52665d; line-height: 1.5; }
+
+.confirmation-card { overflow-wrap: anywhere; }
+.confirmation-card__icon {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    margin-bottom: 22px;
+    border-radius: 50%;
+    background: #e0eadd;
+    color: var(--pine);
+}
+.email-confirm__icon--error { background: #f6ded5; color: #922e20; }
+.confirmation-card__note { font-size: .92rem; }
+.confirmation-card__actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.confirmation-card__actions form { flex: 1 1 auto; }
+.confirmation-card__button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 48px;
+    padding: 10px 16px;
+    border: 1px solid var(--pine);
+    border-radius: 8px;
+    background: var(--pine);
+    color: white;
+    font-weight: 650;
+    text-decoration: none;
+}
+.confirmation-card__button:hover { background: #103629; }
+.confirmation-card__actions > a:not(:first-child),
+.confirmation-card__actions:has(form) > a { width: auto; background: transparent; color: var(--pine); }
+.confirmation-card__actions > a:hover { text-decoration: underline; }
+@media (max-width: 540px) {
+    .confirmation-card__actions { flex-direction: column; }
+}

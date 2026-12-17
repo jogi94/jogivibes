@@ -38,6 +38,7 @@
         dialog.showModal();
     }
     setTimeout(open, 6000);
+    form.querySelector(".cb-cancel").addEventListener("click", () => dialog.close());
     dialog.addEventListener("click", event => {
         if (event.target === dialog) dialog.close();
     });

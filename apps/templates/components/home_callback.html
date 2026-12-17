@@ -24,7 +24,10 @@
                     <label>WhatsApp number<input type="tel" name="phone_number" required maxlength="30" autocomplete="tel" placeholder="+91  Mobile number"></label>
                 </div>
                 <p role="alert" hidden></p>
-                <button class="cb-submit" type="submit">Request a callback <span aria-hidden="true">→</span></button>
+                <div class="cb-actions">
+                    <button class="cb-cancel" type="button">Cancel</button>
+                    <button class="cb-submit" type="submit">Request a callback</button>
+                </div>
                 <small>Our team will contact you about this enquiry.</small>
             </form>
             <p class="cb-success" role="status" tabindex="-1" hidden>Thanks! Our team will call you to help plan your trip.</p>

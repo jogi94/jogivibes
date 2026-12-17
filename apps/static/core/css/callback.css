@@ -47,7 +47,8 @@ html:has(#callback[open]) { overflow: hidden; }
 }
 .cb-contact input:focus, .cb-place select:focus { outline: 2px solid #004953; }
 #callback .cb-submit { background: #004953; border-radius: 12px; color: white; font: bold 18px Arial; padding: 15px; }
-.cb-submit span { margin-left: 10px; }
+.cb-actions { display: grid; }
+.cb-cancel { display: none; }
 #callback .cb-submit:hover { background: #00363d; }
 #callback .cb-submit:disabled { opacity: .65; cursor: wait; }
 #callback small { text-align: center; color: #445450; margin-top: -10px; }
@@ -58,6 +59,14 @@ html:has(#callback[open]) { overflow: hidden; }
     .cb-art { display: none; }
     .cb-body { padding: 30px 18px 20px; }
     #callback form { gap: 14px; }
+    .cb-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    #callback .cb-actions button {
+        min-height: 51px;
+        padding: 3px 6px;
+        border-radius: 12px;
+        font: bold 18px Arial;
+    }
+    #callback .cb-cancel { display: block; border: 1px solid #004953; color: #004953; }
     #callback .cb-choices label { font-size: 13px; }
     .cb-choices i { font-size: 25px; }
     .cb-kicker { font-size: 10px; }

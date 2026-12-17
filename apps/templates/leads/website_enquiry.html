@@ -1,112 +1,97 @@
+{% extends "leads/enquiry_layout.html" %}
 {% load static %}
-<!doctype html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Enquiry | Jogi Vibes</title>
-    <link rel="stylesheet" href="{% static 'core/css/enquiry-wizard.css' %}?v=4">
-    <script src="{% static 'core/js/enquiry-wizard.js' %}?v=8" defer></script>
-</head>
-<body>
-    <main class="enquiry">
-        <header class="enquiry-art">
-            <a class="enquiry-brand" href="{% url 'home' %}">Jogi Vibes</a>
-            <span class="enquiry-tagline">GO BEYOND THE TRAIL</span>
-        </header>
-        <div class="enquiry-main">
-            <h1>Plan your trip</h1>
-            {% if not invalid_enquiry_link %}<p class="enquiry-intro">Share your plans and our team will get in touch. Seats are reserved when a booking is confirmed.</p>{% endif %}
-            {% if invalid_enquiry_link %}
-                <p role="alert">This link is invalid or no longer available.
-                    <a href="{% url 'leads:website_enquiry' %}">Open the general enquiry form</a>.
-                </p>
-            {% else %}
-                <ol class="enquiry-progress" aria-label="Enquiry steps" data-progress hidden>
-                    <li>Trip</li>
-                    <li id="enquiry-plans">Travel plans</li>
-                    <li>Contact</li>
-                </ol>
-                <form method="post" autocomplete="off" data-enquiry-wizard data-start-step="{{ wizard_step }}" data-back-url="{{ enquiry_back_url }}" data-back-to-referrer="{{ back_to_referrer|yesno:'true,false' }}"{% if trip_locked %} data-locked-trip="{{ locked_trip.pk }}"{% endif %}>
-                    {% csrf_token %}
-                    {{ form.website }}
-                    {{ form.website.errors }}
-                    {{ form.non_field_errors }}
-                    {% if not trip_locked %}
-                        <section data-step="1" aria-labelledby="enquiry-trip">
-                            <h2 id="enquiry-trip" tabindex="-1">{{ form.trip.label }}</h2>
-                            <fieldset class="enquiry-options" aria-labelledby="enquiry-trip">
-                                {{ form.trip.errors }}
-                                {% for option in form.trip %}
-                                    <label class="enquiry-option" for="{{ option.id_for_label }}">
-                                        {{ option.tag }}<span>{{ option.choice_label }}</span>
-                                    </label>
-                                {% empty %}<p>There are no trips available for enquiries right now.</p>{% endfor %}
-                            </fieldset>
-                        </section>
-                    {% endif %}
-                    <section data-step="2" aria-labelledby="enquiry-plans" tabindex="-1">
-                        <div class="enquiry-trip-summary" data-trip-summary{% if not trip_locked %} hidden{% endif %}>
-                            <strong data-trip-name>{{ locked_trip.name }}</strong>
-                            {% if trip_locked %}
-                                <span>Trip selected for this link</span>
-                            {% endif %}
-                        </div>
-                        {% if trip_locked %}{{ form.trip.errors }}{% endif %}
-                        <fieldset class="enquiry-options">
-                            <legend>{{ form.travel_timing.label }}</legend>
-                            {{ form.travel_timing.errors }}
-                            <input type="hidden" name="travel_timing" value="">
-                            {% for option in form.travel_timing %}
-                                <label class="enquiry-option" for="{{ option.id_for_label }}">
-                                    {{ option.tag }}<span>{{ option.choice_label }}</span>
-                                </label>
-                                {% if option.data.value == 'scheduled' %}
-                                    <div class="enquiry-field" data-timing-field="scheduled"{% if form.travel_timing.value != 'scheduled' %} hidden{% endif %}>
-                                        {{ form.scheduled_departure.label_tag }}
-                                        {{ form.scheduled_departure }}
-                                    </div>
-                                    {{ form.scheduled_departure.errors }}
-                                {% elif option.data.value == 'date' %}
-                                    <div data-timing-field="date"{% if form.travel_timing.value != 'date' %} hidden{% endif %}>
-                                        {% include "leads/_enquiry_wizard_field.html" with field=form.travel_date %}
-                                    </div>
-                                {% elif option.data.value == 'month' %}
-                                    <div data-timing-field="month">
-                                        {% include "leads/_enquiry_wizard_field.html" with field=form.travel_month %}
-                                    </div>
-                                {% endif %}
-                            {% endfor %}
-                        </fieldset>
-                        {{ form.joining_point.errors }}
-                        {{ form.preferred_departure_month.errors }}
-                        {{ form.preferred_schedule.errors }}
-                        {% include "leads/_enquiry_wizard_field.html" with field=form.group_size %}
-                    </section>
-                    <section data-step="3" aria-labelledby="enquiry-contact">
-                        <h2 id="enquiry-contact" tabindex="-1">Contact details</h2>
-                        <p>We’ll send you a link to verify your email address.</p>
-                        <div class="enquiry-contact-fields">
-                            {% include "leads/_enquiry_wizard_field.html" with field=form.full_name %}
-                            {% include "leads/_enquiry_wizard_field.html" with field=form.phone_number %}
-                            {% include "leads/_enquiry_wizard_field.html" with field=form.email %}
-                            {% include "leads/_enquiry_wizard_field.html" with field=form.city %}
-                        </div>
-                        {% include "leads/_enquiry_wizard_field.html" with field=form.message %}
-                        <label class="enquiry-consent" for="{{ form.consent.id_for_label }}">
-                            {{ form.consent }}<span>{{ form.consent.label }}</span>
+{% block content %}
+<h1>Plan your trip</h1>
+{% if not invalid_enquiry_link %}<p class="enquiry-intro">Share your plans and our team will get in touch. Seats are reserved when a booking is confirmed.</p>{% endif %}
+{% if invalid_enquiry_link %}
+    <p role="alert">This link is invalid or no longer available.
+        <a href="{% url 'leads:website_enquiry' %}">Open the general enquiry form</a>.
+    </p>
+{% else %}
+    <ol class="enquiry-progress" aria-label="Enquiry steps" data-progress hidden>
+        <li>Trip</li>
+        <li id="enquiry-plans">Travel plans</li>
+        <li>Contact</li>
+    </ol>
+    <form method="post" autocomplete="off" data-enquiry-wizard data-start-step="{{ wizard_step }}" data-back-url="{{ enquiry_back_url }}" data-back-to-referrer="{{ back_to_referrer|yesno:'true,false' }}"{% if trip_locked %} data-locked-trip="{{ locked_trip.pk }}"{% endif %}>
+        {% csrf_token %}
+        {{ form.website }}
+        {{ form.website.errors }}
+        {{ form.non_field_errors }}
+        {% if not trip_locked %}
+            <section data-step="1" aria-labelledby="enquiry-trip">
+                <h2 id="enquiry-trip" tabindex="-1">{{ form.trip.label }}</h2>
+                <fieldset class="enquiry-options" aria-labelledby="enquiry-trip">
+                    {{ form.trip.errors }}
+                    {% for option in form.trip %}
+                        <label class="enquiry-option" for="{{ option.id_for_label }}">
+                            {{ option.tag }}<span>{{ option.choice_label }}</span>
                         </label>
-                        {{ form.consent.errors }}
-                    </section>
-                    <div class="enquiry-actions">
-                        <button class="enquiry-back" type="button" data-back hidden>Back</button>
-                        <button class="enquiry-primary" type="button" data-next hidden>Continue</button>
-                        <button class="enquiry-primary" type="submit" data-send>Send enquiry</button>
-                    </div>
-                </form>
-            {% endif %}
+                    {% empty %}<p>There are no trips available for enquiries right now.</p>{% endfor %}
+                </fieldset>
+            </section>
+        {% endif %}
+        <section data-step="2" aria-labelledby="enquiry-plans" tabindex="-1">
+            <div class="enquiry-trip-summary" data-trip-summary{% if not trip_locked %} hidden{% endif %}>
+                <strong data-trip-name>{{ locked_trip.name }}</strong>
+                {% if trip_locked %}
+                    <span>Trip selected for this link</span>
+                {% endif %}
+            </div>
+            {% if trip_locked %}{{ form.trip.errors }}{% endif %}
+            <fieldset class="enquiry-options">
+                <legend>{{ form.travel_timing.label }}</legend>
+                {{ form.travel_timing.errors }}
+                <input type="hidden" name="travel_timing" value="">
+                {% for option in form.travel_timing %}
+                    <label class="enquiry-option" for="{{ option.id_for_label }}">
+                        {{ option.tag }}<span>{{ option.choice_label }}</span>
+                    </label>
+                    {% if option.data.value == 'scheduled' %}
+                        <div class="enquiry-field" data-timing-field="scheduled"{% if form.travel_timing.value != 'scheduled' %} hidden{% endif %}>
+                            {{ form.scheduled_departure.label_tag }}
+                            {{ form.scheduled_departure }}
+                        </div>
+                        {{ form.scheduled_departure.errors }}
+                    {% elif option.data.value == 'date' %}
+                        <div data-timing-field="date"{% if form.travel_timing.value != 'date' %} hidden{% endif %}>
+                            {% include "leads/_enquiry_wizard_field.html" with field=form.travel_date %}
+                        </div>
+                    {% elif option.data.value == 'month' %}
+                        <div data-timing-field="month">
+                            {% include "leads/_enquiry_wizard_field.html" with field=form.travel_month %}
+                        </div>
+                    {% endif %}
+                {% endfor %}
+            </fieldset>
+            {{ form.joining_point.errors }}
+            {{ form.preferred_departure_month.errors }}
+            {{ form.preferred_schedule.errors }}
+            {% include "leads/_enquiry_wizard_field.html" with field=form.group_size %}
+        </section>
+        <section data-step="3" aria-labelledby="enquiry-contact">
+            <h2 id="enquiry-contact" tabindex="-1">Contact details</h2>
+            <p>We’ll send you a link to verify your email address.</p>
+            <div class="enquiry-contact-fields">
+                {% include "leads/_enquiry_wizard_field.html" with field=form.full_name %}
+                {% include "leads/_enquiry_wizard_field.html" with field=form.phone_number %}
+                {% include "leads/_enquiry_wizard_field.html" with field=form.email %}
+                {% include "leads/_enquiry_wizard_field.html" with field=form.city %}
+            </div>
+            {% include "leads/_enquiry_wizard_field.html" with field=form.message %}
+            <label class="enquiry-consent" for="{{ form.consent.id_for_label }}">
+                {{ form.consent }}<span>{{ form.consent.label }}</span>
+            </label>
+            {{ form.consent.errors }}
+        </section>
+        <div class="enquiry-actions">
+            <button class="enquiry-back" type="button" data-back hidden>Back</button>
+            <button class="enquiry-primary" type="button" data-next hidden>Continue</button>
+            <button class="enquiry-primary" type="submit" data-send>Send enquiry</button>
         </div>
-    </main>
-    {% if not invalid_enquiry_link %}{{ departure_schedules|json_script:"departure-schedules" }}{% endif %}
-</body>
-</html>
+    </form>
+{% endif %}
+{% endblock %}
+{% block extra %}
+{% if not invalid_enquiry_link %}{{ departure_schedules|json_script:"departure-schedules" }}{% endif %}
+{% endblock %}
