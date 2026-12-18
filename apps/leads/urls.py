@@ -16,6 +16,7 @@ from apps.leads.views import (WebsiteEnquiryView, WebsiteEnquiryReceivedView,
     LeadReassignmentDrawerView, LeadOfferDrawerView, LeadTransactionsDrawerView,
     LeadShareTripDrawerView, LeadStatusDrawerView, LeadInteractionDrawerView, LeadInteractionHistoryDrawerView, LeadNotesDrawerView)
 from django.views.generic import TemplateView
+from apps.leads.payment_views import BalancePaymentView, PaymentProofReadView, PaymentProofDownloadView
 
 
 app_name = "leads"
@@ -31,6 +32,9 @@ urlpatterns = [
     path("<int:pk>/change-phone/", views.LeadPhoneChangeView.as_view(), name="lead_change_phone"),
     path("<int:pk>/verify-contact/", LeadContactVerificationView.as_view(), name="lead_contact_verify"),
     path("<int:pk>/confirm-payment/", ConfirmManualAdvanceView.as_view(), name="confirm_manual_advance"),
+    path("<int:pk>/booking/<int:booking_id>/balance/", BalancePaymentView.as_view(), name="balance_payment"),
+    path("<int:pk>/read-payment-image/", PaymentProofReadView.as_view(), name="read_payment_image"),
+    path("<int:pk>/payment/<int:payment_id>/proof/", PaymentProofDownloadView.as_view(), name="payment_proof"),
     path("<int:pk>/reassign/", LeadReassignmentDrawerView.as_view(), name="lead_reassign"),
     path("<int:pk>/offer/", LeadOfferDrawerView.as_view(), name="lead_offer"),
     path("<int:pk>/transactions/", LeadTransactionsDrawerView.as_view(), name="lead_transactions"),

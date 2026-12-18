@@ -8,16 +8,67 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.bookings.enums import BookingStatus, PaymentMethod, PaymentProvider, TripScheduleStatus
-from apps.bookings.models import Booking
+from apps.bookings.models import Booking, CapacityPool, PaymentProof, TripSchedule
 from apps.bookings.services.availability import get_schedule_availability
 from apps.bookings.services.create_booking import create_booking
 from apps.bookings.services.payment import create_payment, mark_payment_paid
 from apps.leads.permissions import get_accessible_lead
+from apps.leads.permissions import is_crm_admin
 from apps.leads.enums import LeadStatus
 from apps.leads.services import change_lead_status
 from apps.trips.annapurna_offer import ANNAPURNA_PRICES, annapurna_quote
 from apps.trips.enums import PricingType, TripStatus
 from apps.trips.models import Pricing
+
+
+@transaction.atomic
+def configure_advance_pool(*, user, lead_id, schedule_ids, pool_id=None):
+    """Explicitly group unpooled departures after staff identify the same trek."""
+    if not user.is_staff or not is_crm_admin(user):
+        raise PermissionDenied("Only CRM administrators may configure shared capacity.")
+    lead = get_accessible_lead(user, lead_id)
+    if not lead.trip_id or "annapurna base camp" not in lead.trip.name.casefold():
+        raise ValidationError("This setup is only for Annapurna Base Camp.")
+    if not lead.preferred_schedule_id or lead.preferred_schedule_id not in schedule_ids:
+        raise ValidationError("Include the enquiry's selected departure.")
+    pool = None
+    if pool_id:
+        pool = CapacityPool.objects.select_for_update().filter(
+            pk=pool_id, trip_id=lead.trip_id, capacity=10
+        ).first()
+        if not pool:
+            raise ValidationError("Choose a 10-seat pool for this trip.")
+    schedules = list(TripSchedule.objects.select_for_update().filter(
+        pk__in=schedule_ids, trip_id=lead.trip_id
+    ).order_by("pk"))
+    if len(schedules) != len(set(schedule_ids)):
+        raise ValidationError("Choose departures belonging to this trip.")
+    if any(s.capacity_pool_id and (not pool or s.capacity_pool_id != pool.pk) for s in schedules):
+        raise ValidationError("A selected departure already belongs to another pool. Review its setup first.")
+    # Count existing reservations once per distinct pool or unpooled schedule.
+    from apps.bookings.services.availability import get_schedule_availability
+    counted = set()
+    consumed = 0
+    for schedule in schedules:
+        key = ("pool", schedule.capacity_pool_id) if schedule.capacity_pool_id else ("schedule", schedule.pk)
+        if key not in counted:
+            availability = get_schedule_availability(schedule.pk)
+            consumed += (availability.confirmed_quantity + availability.held_quantity
+                         + availability.pending_offer_quantity)
+            counted.add(key)
+    if pool and ("pool", pool.pk) not in counted:
+        existing = pool.schedules.first()
+        if existing:
+            availability = get_schedule_availability(existing.pk)
+            consumed += (availability.confirmed_quantity + availability.held_quantity
+                         + availability.pending_offer_quantity)
+    if consumed > 10:
+        raise ValidationError("Existing reservations exceed the shared 10-seat limit.")
+    if not pool:
+        pool = CapacityPool.objects.create(trip=lead.trip, name=f"Annapurna departure {lead.preferred_schedule_id}", capacity=10,
+                                           created_by=user, modified_by=user)
+    TripSchedule.objects.filter(pk__in=schedule_ids).update(capacity_pool=pool, modified_by=user)
+    return pool
 
 
 def _advance_city(lead, schedule):
@@ -93,7 +144,7 @@ def manual_advance_quote(lead):
 
 
 @transaction.atomic
-def confirm_manual_advance(*, user, lead_id, pricing, amount, transaction_id):
+def confirm_manual_advance(*, user, lead_id, pricing, amount, transaction_id, proof_image=None):
     """Record an independently verified payment and allocate seats atomically.
 
     Staff must check the transaction in Paytm or the linked bank before calling.
@@ -137,6 +188,8 @@ def confirm_manual_advance(*, user, lead_id, pricing, amount, transaction_id):
                              method=PaymentMethod.UPI, provider=PaymentProvider.MANUAL,
                              created_by=user, provider_transaction_id=transaction_id)
     mark_payment_paid(payment_id=payment.pk, processed_by=user)
+    if proof_image:
+        PaymentProof.objects.create(payment=payment, image=proof_image)
     if lead.status != LeadStatus.CONVERTED:
         change_lead_status(user=user, lead_id=lead.pk, new_status=LeadStatus.CONVERTED,
                            reason="Advance verified and booking confirmed.")

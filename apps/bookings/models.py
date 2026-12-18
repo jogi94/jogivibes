@@ -454,6 +454,13 @@ class Payment(TimeStampedModel):
         return f"Payment #{self.pk} - {self.amount} {self.currency}"
 
 
+class PaymentProof(TimeStampedModel):
+    """Private payment evidence, stored with the payment in the database."""
+
+    payment = models.OneToOneField(Payment, on_delete=models.PROTECT, related_name="proof")
+    image = models.BinaryField(editable=False)
+
+
 class CancellationPolicy(TimeStampedModel):
     trip_schedule = models.OneToOneField(
         "bookings.TripSchedule",

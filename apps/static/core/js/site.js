@@ -85,3 +85,33 @@ document.addEventListener("DOMContentLoaded", () => {
         window.addEventListener("pageshow", mountPage);
     }
 });
+document.addEventListener("click", async event => {
+    const button = event.target.closest("[data-read-payment-image]");
+    if (!button) return;
+    const form = button.closest("form");
+    const status = form.querySelector("[data-payment-read-status]");
+    const file = form.elements.payment_image.files[0];
+    if (!file) {
+        status.textContent = "Choose a payment screenshot first.";
+        return;
+    }
+    const data = new FormData();
+    data.append("payment_image", file);
+    data.append("csrfmiddlewaretoken", form.elements.csrfmiddlewaretoken.value);
+    button.disabled = true;
+    status.textContent = "Reading image…";
+    try {
+        const response = await fetch(button.dataset.readPaymentImage, { method: "POST", body: data });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Could not read the image.");
+        if (result.amount && !form.elements.amount.value) form.elements.amount.value = result.amount;
+        if (result.transaction_id && !form.elements.transaction_id.value) {
+            form.elements.transaction_id.value = result.transaction_id;
+        }
+        status.textContent = "Review the suggested details against the bank record. Enter any missing values manually.";
+    } catch (error) {
+        status.textContent = error.message || "Could not read the image. Enter details manually.";
+    } finally {
+        button.disabled = false;
+    }
+});

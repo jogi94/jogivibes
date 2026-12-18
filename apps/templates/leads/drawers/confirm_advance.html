@@ -2,12 +2,46 @@
     <button aria-label="Close" class="crm-drawer-close" type="button" up-dismiss>×</button>
     <p class="section-eyebrow">PAYMENT RECEIVED</p>
     <h2>Confirm advance · {{ lead.contact.full_name }}</h2>
-    {% if saved %}<p role="status">{{ saved }}</p>{% else %}{% if payment_page_url %}<label for="advance-payment-link">Payment
+    {% if saved %}<p role="status">{{ saved }}</p>{% elif existing_bookings %}
+    <p>This enquiry already has a confirmed booking. Record further payments against the booking.</p>
+    {% for booking in existing_bookings %}
+        <div class="lead-form-field">
+            <p>Booking #{{ booking.pk }} · Outstanding {{ booking.price_currency }} {{ booking.balance_due|floatformat:"-2g" }}</p>
+            {% if booking.balance_due and booking.price_currency == "INR" %}
+                <a class="crm-action__button" href="{% url 'leads:balance_payment' lead.pk booking.pk %}"
+                   up-layer="new" up-mode="drawer" up-position="right" up-size="large"
+                   up-class="crm-action-layer" up-target=".crm-action" up-history="false">Record balance payment</a>
+            {% endif %}
+        </div>
+    {% endfor %}
+    {% elif capacity_required %}
+    <p role="alert">This departure needs a shared 10-seat pool before payment can be confirmed.</p>
+    {% if capacity_form %}
+    <p>Select the pickup departures that travel on the same trek. Choose an existing pool if one already covers this trek.</p>
+    <form action="{% url 'leads:confirm_manual_advance' lead.pk %}" method="post" up-fail-target=".crm-drawer"
+          up-history="false" up-layer="current" up-submit up-target=".crm-drawer">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="configure_capacity">
+        {{ capacity_form.non_field_errors }}
+        <div class="lead-form-field">
+            <strong>{{ capacity_form.schedules.label }}</strong>
+            <div style="max-height: 220px; overflow-y: auto">{{ capacity_form.schedules }}</div>
+            {{ capacity_form.schedules.errors }}
+        </div>
+        <div class="lead-form-field">
+            {{ capacity_form.pool.label_tag }} {{ capacity_form.pool }} {{ capacity_form.pool.errors }}
+        </div>
+        <button type="submit">Set up shared capacity</button>
+    </form>
+    {% else %}
+    <p>Ask a CRM administrator to review the departure’s shared capacity in the trip schedule settings.</p>
+    {% endif %}
+    {% else %}{% if payment_page_url %}<label for="advance-payment-link">Payment
     request link</label><input id="advance-payment-link" onclick="this.select()" readonly type="url"
                                value="{{ payment_page_url }}">
     <p>Select and copy this link to share the payment request.</p>{% endif %}<p>Verify the payment in Paytm or the
     linked bank before confirming. This reserves seats immediately.</p>
-    <form action="{% url 'leads:confirm_manual_advance' lead.pk %}" method="post" up-fail-target=".crm-drawer"
+    <form action="{% url 'leads:confirm_manual_advance' lead.pk %}" method="post" enctype="multipart/form-data" up-fail-target=".crm-drawer"
           up-history="false"
           up-layer="current"
           up-submit up-target=".crm-drawer">
@@ -22,6 +56,11 @@
                 <p>Minimum advance (30%) <strong>₹{{ quote.advance|floatformat:"-2g" }}</strong> · Trip total ₹{{ quote.total|floatformat:"-2g" }}</p>
             {% endif %}
             {{ field }}
+            {% if field.name == "payment_image" %}
+                <small>{{ field.help_text }}</small>
+                <button type="button" data-read-payment-image="{% url 'leads:read_payment_image' lead.pk %}">Read payment details</button>
+                <small data-payment-read-status role="status">Review extracted details against the bank record before confirming.</small>
+            {% endif %}
             {% for error in field.errors %}
             <small class="lead-form-error" role="alert" style="color: #b42318; font-weight: 600">{{ error }}</small>
             {% endfor %}

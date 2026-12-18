@@ -286,7 +286,41 @@ class KumbhEnquiryForm(WebsiteEnquiryForm):
         return data
 
 
-class ManualAdvanceForm(forms.Form):
+class AdvanceCapacityForm(forms.Form):
+    def __init__(self, *args, lead, **kwargs):
+        super().__init__(*args, **kwargs)
+        from apps.bookings.models import CapacityPool, TripSchedule
+        self.fields["schedules"] = forms.ModelMultipleChoiceField(
+            queryset=TripSchedule.objects.filter(trip_id=lead.trip_id, capacity_pool__isnull=True)
+            .order_by("start_date", "joining_point"),
+            label="Unassigned departures in this trek",
+            initial=[lead.preferred_schedule_id],
+            widget=forms.CheckboxSelectMultiple,
+        )
+        self.fields["schedules"].label_from_instance = lambda schedule: (
+            f"{schedule.joining_point or 'Pickup'} · {schedule.start_date:%d %b %Y}"
+            + (f" · Trek starts {schedule.trek_start_date:%d %b %Y}" if schedule.trek_start_date else "")
+        )
+        self.fields["pool"] = forms.ModelChoiceField(
+            queryset=CapacityPool.objects.filter(trip_id=lead.trip_id, capacity=10),
+            required=False, label="Existing shared pool",
+            empty_label="Create a new 10-seat pool",
+        )
+
+
+class PaymentProofForm(forms.Form):
+    payment_image = forms.FileField(
+        required=False, label="Payment screenshot",
+        widget=forms.ClearableFileInput(attrs={"accept": "image/jpeg,image/png,image/webp"}),
+        help_text="JPG, PNG or WebP, up to 5 MB.",
+    )
+
+    def clean_payment_image(self):
+        from apps.bookings.services.payment_proof import prepare_payment_image
+        return prepare_payment_image(self.cleaned_data.get("payment_image"))
+
+
+class ManualAdvanceForm(PaymentProofForm):
     from apps.trips.models import Pricing
     pricing = forms.ModelChoiceField(queryset=Pricing.objects.none(), label="Agreed trip price")
     amount = forms.DecimalField(max_digits=12, decimal_places=2, min_value=0.01, label="Amount received (INR)")
@@ -295,6 +329,7 @@ class ManualAdvanceForm(forms.Form):
 
     def __init__(self, *args, lead=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.order_fields(["pricing", "amount", "transaction_id", "payment_image", "verified"])
         if lead and lead.preferred_schedule_id:
             self.fields["pricing"].queryset = self.Pricing.objects.filter(
                 schedule_package__trip_schedule_id=lead.preferred_schedule_id,
@@ -308,6 +343,12 @@ class ManualAdvanceForm(forms.Form):
                 field.label_from_instance = lambda price: (
                     f"{price.schedule_package.package.name} · ₹{offer.amount:,.2f} per traveller"
                 )
+
+
+class BalancePaymentForm(PaymentProofForm):
+    amount = forms.DecimalField(max_digits=12, decimal_places=2, min_value=0.01, label="Amount received (INR)")
+    transaction_id = forms.CharField(max_length=255, label="Verified UPI transaction ID")
+    verified = forms.BooleanField(label="I verified this payment in Paytm or the linked bank account")
 
 
 class LeadReassignmentForm(forms.Form):

@@ -1,0 +1,35 @@
+{% extends "leads/drawers/base.html" %}
+
+{% block action_title %}Record balance payment{% endblock %}
+{% block action_icon %}ti-receipt{% endblock %}
+
+{% block action_content %}
+<p>Booking #{{ booking.pk }} · Outstanding ₹{{ balance|floatformat:"-2g" }}</p>
+{% if balance and booking.status == "confirmed" and booking.price_currency == "INR" %}
+<form action="{% url 'leads:balance_payment' lead.pk booking.pk %}" method="post" enctype="multipart/form-data"
+      class="crm-action__form" up-submit up-layer="current" up-history="false"
+      up-target=".crm-action" up-fail-target=".crm-action">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}
+    <div class="crm-action__field">
+        {{ field.label_tag }}
+        {{ field }}
+        {% if field.name == "payment_image" %}
+            <small>{{ field.help_text }}</small>
+            <button type="button" class="crm-action__button" data-read-payment-image="{% url 'leads:read_payment_image' lead.pk %}">Read payment details</button>
+            <small data-payment-read-status role="status">Verify the payment against the bank record.</small>
+        {% endif %}
+        {{ field.errors }}
+    </div>
+    {% endfor %}
+    <button class="crm-action__button" type="submit">Record payment</button>
+</form>
+{% else %}
+<p>This booking has no payable INR balance.</p>
+{% endif %}
+<div class="crm-action__actions">
+    <a class="crm-action__button crm-action__button--secondary" href="{% url 'leads:lead_transactions' lead.pk %}"
+       up-layer="current" up-target=".crm-action" up-history="false">Transaction history</a>
+</div>
+{% endblock %}

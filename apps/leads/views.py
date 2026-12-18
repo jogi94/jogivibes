@@ -656,10 +656,23 @@ class LeadOfferDrawerView(LeadDrawerView):
 
 class LeadTransactionsDrawerView(LeadDrawerView):
     def get(self, request, pk):
+        from django.db import connection
+        from django.db.models import BooleanField, Exists, OuterRef, Prefetch, Value
+        from apps.bookings.models import Payment, PaymentProof
         from apps.bookings.enums import BookingStatus, RefundStatus
         from apps.bookings.services.payment import SETTLED_PAYMENT_STATUSES
 
-        bookings = self.lead.bookings.prefetch_related("payments", "refunds").order_by("-created")
+        # History must remain available while the payment proof migration is
+        # being rolled out alongside the application.
+        proof_table = PaymentProof._meta.db_table
+        if proof_table in connection.introspection.table_names():
+            has_proof = Exists(PaymentProof.objects.filter(payment_id=OuterRef("pk")))
+        else:
+            has_proof = Value(False, output_field=BooleanField())
+        payments = Payment.objects.annotate(has_proof=has_proof)
+        bookings = self.lead.bookings.prefetch_related(
+            Prefetch("payments", queryset=payments), "refunds"
+        ).order_by("-created")
         for booking in bookings:
             booking.amount_paid = sum(
                 payment.amount for payment in booking.payments.all()

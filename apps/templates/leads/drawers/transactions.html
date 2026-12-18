@@ -32,11 +32,18 @@
                             <span class="crm-action__badge">{{ payment.get_status_display }}</span>
                         </div>
                         {% if payment.provider_transaction_id %}<p class="crm-action__muted">Reference · {{ payment.provider_transaction_id }}</p>{% endif %}
+                        {% if payment.has_proof %}<a href="{% url 'leads:payment_proof' lead.pk payment.pk %}">Download payment screenshot</a>{% endif %}
                     </li>
                 {% empty %}
                     <li class="crm-action__muted">No payments recorded for this booking.</li>
                 {% endfor %}
             </ul>
+            {% if request.user.is_staff and booking.status == "confirmed" and booking.price_currency == "INR" and booking.unpaid_amount %}
+            <div class="crm-action__actions">
+                <a class="crm-action__button" href="{% url 'leads:balance_payment' lead.pk booking.pk %}"
+                   up-layer="current" up-target=".crm-action" up-history="false">Record balance payment</a>
+            </div>
+            {% endif %}
         </li>
     {% empty %}
         <li class="crm-action__empty">
