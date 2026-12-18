@@ -12,7 +12,7 @@
         <div class="nav-group">
           <a href="{{ group.url }}">{{ group.label }}</a>
           {% if group.items and 'submenu' in group %}
-          <details class="nav-pop"><summary aria-label="{{ group.label }} options">⌄</summary>
+          <details class="nav-pop"><summary aria-label="{{ group.label }} options">+</summary>
             <div class="nav-sheet">{% for item in group.items %}<a href="{{ item.url }}">{{ item.label }}</a>{% endfor %}</div>
           </details>{% endif %}
         </div>
