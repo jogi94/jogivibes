@@ -6,8 +6,18 @@
                 <a class="public-footer__brand" id="footer-brand" href="{% url 'home' %}">JOGI VIBES</a>
                 <p>Thoughtful journeys through the Himalayas, sacred rivers and the places that stay with you.</p>
                 <div class="public-footer__social" aria-label="Follow Jogi Vibes">
-                    <a href="https://www.instagram.com/jogi.vibes/" aria-label="Instagram">IG</a>
-                    <a href="https://wa.me/918527003014" aria-label="WhatsApp">WA</a>
+                    <a class="public-footer__instagram" href="https://www.instagram.com/jogi.vibes/" aria-label="Instagram">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/>
+                            <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/>
+                            <circle cx="17.5" cy="6.7" r="1.2" fill="currentColor"/>
+                        </svg>
+                    </a>
+                    <a class="public-footer__whatsapp" href="https://wa.me/918527003014" aria-label="WhatsApp">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path fill="currentColor" d="M12 2a9.8 9.8 0 0 0-8.5 14.7L2 22l5.5-1.4A10 10 0 1 0 12 2Zm0 17.8a8 8 0 0 1-4.1-1.1l-.3-.2-3.2.8.9-3.1-.2-.3A8 8 0 1 1 12 19.8Zm4.4-5.9c-.2-.1-1.4-.7-1.6-.8-.2-.1-.4-.1-.5.1l-.8 1c-.1.2-.3.2-.5.1-1.4-.7-2.4-1.4-3.3-3-.2-.3.2-.4.7-1 .1-.2.2-.3.1-.5L9.8 8c-.2-.4-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.7.7-1 1.4-.9 2.4.2 1.9 1.6 3.7 3.1 5 1.5 1.3 3.2 2.1 4.8 2.3 1 .1 2-.4 2.4-1.2.2-.4.2-.9.1-1.1-.2-.1-.5-.3-1.1-.5Z"/>
+                        </svg>
+                    </a>
                 </div>
             </section>
             <nav class="public-footer__links" aria-label="Explore Jogi Vibes">
@@ -26,7 +36,7 @@
             <section class="public-footer__contact" aria-labelledby="footer-contact-title">
                 <h2 id="footer-contact-title">Get in touch</h2>
                 <a href="mailto:info.jogivibes@gmail.com"><span aria-hidden="true">✉</span> info.jogivibes@gmail.com</a>
-                <a href="https://wa.me/918527003014"><span aria-hidden="true">◉</span> WhatsApp us</a>
+                <a href="https://wa.me/918527003014"><svg class="public-footer__contact-whatsapp" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a9.8 9.8 0 0 0-8.5 14.7L2 22l5.5-1.4A10 10 0 1 0 12 2Zm0 17.8a8 8 0 0 1-4.1-1.1l-.3-.2-3.2.8.9-3.1-.2-.3A8 8 0 1 1 12 19.8Zm4.4-5.9c-.2-.1-1.4-.7-1.6-.8-.2-.1-.4-.1-.5.1l-.8 1c-.1.2-.3.2-.5.1-1.4-.7-2.4-1.4-3.3-3-.2-.3.2-.4.7-1 .1-.2.2-.3.1-.5L9.8 8c-.2-.4-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.7.7-1 1.4-.9 2.4.2 1.9 1.6 3.7 3.1 5 1.5 1.3 3.2 2.1 4.8 2.3 1 .1 2-.4 2.4-1.2.2-.4.2-.9.1-1.1-.2-.1-.5-.3-1.1-.5Z"/></svg> WhatsApp us</a>
                 <a href="{% url 'contact' %}"><span aria-hidden="true">⌖</span> Contact details</a>
             </section>
         </div>
