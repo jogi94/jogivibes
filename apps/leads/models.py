@@ -253,3 +253,17 @@ class LeadStatusHistory(models.Model):
 
     def __str__(self):
         return f"{self.lead}: {self.previous_status} → {self.new_status}"
+
+
+class LeadOffer(models.Model):
+    """Append-only agreed prices. The newest entry supersedes previous offers."""
+    lead = models.ForeignKey(Lead, on_delete=models.CASCADE, related_name="offers")
+    pricing = models.ForeignKey("trips.Pricing", on_delete=models.PROTECT)
+    published_amount = models.DecimalField(max_digits=12, decimal_places=2)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    reason = models.CharField(max_length=500, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-pk"]

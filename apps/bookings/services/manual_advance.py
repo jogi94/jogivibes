@@ -15,7 +15,7 @@ from apps.bookings.services.payment import create_payment, mark_payment_paid
 from apps.leads.permissions import get_accessible_lead
 from apps.leads.enums import LeadStatus
 from apps.leads.services import change_lead_status
-from apps.trips.annapurna_offer import ANNAPURNA_PRICES, ADVANCE_RATE, annapurna_quote
+from apps.trips.annapurna_offer import ANNAPURNA_PRICES, annapurna_quote
 from apps.trips.enums import PricingType, TripStatus
 from apps.trips.models import Pricing
 
@@ -56,19 +56,38 @@ def _advance_prices(schedule, city):
     ).filter(Q(effective_until__isnull=True) | Q(effective_until__gt=now))
 
 
+def _agreed_quote(lead, schedule, city, pricing_id=None):
+    prices = _advance_prices(schedule, city)
+    offer = lead.offers.first()
+    if offer:
+        prices = prices.filter(pk=offer.pricing_id, amount=offer.published_amount)
+    if pricing_id is not None:
+        prices = prices.filter(pk=pricing_id)
+    price = prices.first()
+    if not price:
+        raise ValidationError("The selected schedule and price do not match the agreed offer.")
+    quote = annapurna_quote(city, lead.group_size, unit_price=offer.amount if offer else price.amount)
+    quote["offer_id"] = offer.pk if offer else None
+    return price, quote
+
+
 def quote_for_payment_request(lead):
     """Return a quote only while the enquiry can be booked."""
     if not lead.trip_id or lead.trip.status != TripStatus.PUBLISHED:
         return None
+    quote = manual_advance_quote(lead)
+    if quote and get_schedule_availability(lead.preferred_schedule_id).available_quantity >= lead.group_size:
+        return quote
+    return None
+
+
+def manual_advance_quote(lead):
+    """Show staff the agreed amounts independently of public payment link availability."""
     schedule = lead.preferred_schedule
     try:
         city = _advance_city(lead, schedule)
-        quote = annapurna_quote(city, lead.group_size)
+        _, quote = _agreed_quote(lead, schedule, city)
     except (ValidationError, ValueError):
-        return None
-    if not _advance_prices(schedule, city).exists():
-        return None
-    if get_schedule_availability(schedule.pk).available_quantity < lead.group_size:
         return None
     return quote
 
@@ -88,9 +107,9 @@ def confirm_manual_advance(*, user, lead_id, pricing, amount, transaction_id):
     lead = type(lead).objects.select_for_update().get(pk=lead.pk)
     schedule = lead.preferred_schedule
     city = _advance_city(lead, schedule)
-    pricing = _advance_prices(schedule, city).filter(pk=pricing.pk).first()
-    if pricing is None:
-        raise ValidationError("The selected schedule and price do not match the agreed offer.")
+    if not pricing.pk:
+        raise ValidationError("Select a saved price.")
+    pricing, quote = _agreed_quote(lead, schedule, city, pricing.pk)
     transaction_id = (transaction_id or "").strip()
     if not transaction_id:
         raise ValidationError("Enter the verified UPI transaction ID.")
@@ -98,11 +117,20 @@ def confirm_manual_advance(*, user, lead_id, pricing, amount, transaction_id):
         amount = Decimal(str(amount))
     except (InvalidOperation, TypeError, ValueError):
         raise ValidationError("Enter a valid payment amount.")
-    total = ANNAPURNA_PRICES[city] * lead.group_size
-    if not amount.is_finite() or amount < total * ADVANCE_RATE or amount > total:
-        raise ValidationError("The payment must cover the advance and cannot exceed the total.")
+    total = quote["total"]
+    if not amount.is_finite():
+        raise ValidationError({"amount": "Enter a valid payment amount."})
+    minimum = quote["advance"]
+    if amount < minimum:
+        raise ValidationError({"amount": (
+            f"The minimum advance is ₹{minimum:,.2f}. "
+            f"The amount received is ₹{minimum - amount:,.2f} short."
+        )})
+    if amount > total:
+        raise ValidationError({"amount": f"The amount received cannot exceed the trip total of ₹{total:,.2f}."})
     booking = create_booking(schedule_id=schedule.pk, booked_by=user, pricing=pricing,
-                             capacity_quantity=lead.group_size, created_by=user)
+                             capacity_quantity=lead.group_size, created_by=user,
+                             discount_amount=pricing.amount * lead.group_size - total)
     booking.originating_lead = lead
     booking.save(update_fields=["originating_lead", "modified"])
     payment = create_payment(booking_id=booking.pk, amount=amount, currency="INR",

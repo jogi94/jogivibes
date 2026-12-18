@@ -15,13 +15,20 @@
                 <span class="crm-action__badge">{{ booking.get_status_display }}</span>
             </div>
             <dl class="crm-action__metrics">
-                <div><dt>Booking total</dt><dd>{{ booking.price_currency }} {{ booking.final_amount }}</dd></div>
+                {% with currency=booking.price_currency %}
+                <div><dt>Booking total</dt><dd>{% if currency == "INR" %}₹{% else %}{{ currency }} {% endif %}{{ booking.final_amount|floatformat:"-2g" }}</dd></div>
+                <div><dt>Amount paid</dt><dd>{% if currency == "INR" %}₹{% else %}{{ currency }} {% endif %}{{ booking.amount_paid|floatformat:"-2g" }}</dd></div>
+                <div><dt>Unpaid amount</dt><dd{% if booking.unpaid_amount %} style="color: #b42318"{% endif %}>{% if currency == "INR" %}₹{% else %}{{ currency }} {% endif %}{{ booking.unpaid_amount|floatformat:"-2g" }}</dd></div>
+                {% if booking.amount_refunded %}
+                <div><dt>Refunded</dt><dd>{% if currency == "INR" %}₹{% else %}{{ currency }} {% endif %}{{ booking.amount_refunded|floatformat:"-2g" }}</dd></div>
+                {% endif %}
+                {% endwith %}
             </dl>
             <ul class="crm-action__payments">
                 {% for payment in booking.payments.all %}
                     <li>
                         <div class="crm-action__record-heading">
-                            <div><strong>{{ payment.currency }} {{ payment.amount }}</strong><span class="crm-action__muted">{{ payment.get_method_display }}</span></div>
+                            <div><strong>{% if payment.currency == "INR" %}₹{% else %}{{ payment.currency }} {% endif %}{{ payment.amount|floatformat:"-2g" }}</strong><span class="crm-action__muted">{{ payment.get_method_display }}</span></div>
                             <span class="crm-action__badge">{{ payment.get_status_display }}</span>
                         </div>
                         {% if payment.provider_transaction_id %}<p class="crm-action__muted">Reference · {{ payment.provider_transaction_id }}</p>{% endif %}

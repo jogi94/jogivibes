@@ -489,10 +489,13 @@ class LeadDetailView(LoginRequiredMixin, DetailView):
         context["interaction_form"] = LeadInteractionForm()
         context["status_form"] = LeadStatusForm(initial={"status": self.object.status})
         if self.request.user.is_staff:
+            offer = self.object.offers.select_related("pricing__schedule_package").first()
+            if offer and offer.pricing.schedule_package.trip_schedule_id == self.object.preferred_schedule_id:
+                context["agreed_offer"] = offer
             context["manual_advance_form"] = ManualAdvanceForm(lead=self.object)
-            if quote_for_payment_request(self.object) is not None:
+            if (quote := quote_for_payment_request(self.object)) is not None:
                 token = signing.dumps(
-                    {"lead": self.object.pk, "schedule": self.object.preferred_schedule_id, "group": self.object.group_size},
+                    {"lead": self.object.pk, "schedule": self.object.preferred_schedule_id, "group": self.object.group_size, "offer": quote["offer_id"]},
                     salt="leads.manual-payment",
                     compress=True,
                 )
@@ -628,6 +631,9 @@ class LeadOfferDrawerView(LeadDrawerView):
             "lead": self.lead,
             "form": form,
             "published_prices": ANNAPURNA_PRICES,
+            "offer_history": self.lead.offers.select_related(
+                "created_by", "pricing__schedule_package__trip_schedule", "pricing__schedule_package__package"
+            ),
         }, status=status)
 
     def get(self, request, pk):
@@ -650,7 +656,24 @@ class LeadOfferDrawerView(LeadDrawerView):
 
 class LeadTransactionsDrawerView(LeadDrawerView):
     def get(self, request, pk):
-        bookings = self.lead.bookings.prefetch_related("payments").order_by("-created")
+        from apps.bookings.enums import BookingStatus, RefundStatus
+        from apps.bookings.services.payment import SETTLED_PAYMENT_STATUSES
+
+        bookings = self.lead.bookings.prefetch_related("payments", "refunds").order_by("-created")
+        for booking in bookings:
+            booking.amount_paid = sum(
+                payment.amount for payment in booking.payments.all()
+                if payment.status in SETTLED_PAYMENT_STATUSES
+            )
+            booking.amount_refunded = sum(
+                refund.amount for refund in booking.refunds.all()
+                if refund.status == RefundStatus.COMPLETED
+            )
+            # Refunds do not reopen the original payment obligation.
+            booking.unpaid_amount = (
+                0 if booking.status == BookingStatus.CANCELLED
+                else max(0, booking.final_amount - booking.amount_paid)
+            )
         return render(request, "leads/drawers/transactions.html", {"lead": self.lead, "bookings": bookings})
 
 

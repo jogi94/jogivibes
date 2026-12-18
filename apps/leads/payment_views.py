@@ -9,8 +9,8 @@ from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.cache import never_cache
 
-from apps.bookings.services.manual_advance import quote_for_payment_request
-from apps.leads.forms import LeadInteractionForm, LeadStatusForm, ManualAdvanceForm
+from apps.bookings.services.manual_advance import manual_advance_quote, quote_for_payment_request
+from apps.leads.forms import ManualAdvanceForm
 from apps.leads.models import Lead
 from apps.leads.permissions import get_accessible_lead
 
@@ -27,7 +27,7 @@ class PaymentRequestView(View):
         except (signing.BadSignature, Lead.DoesNotExist, KeyError, TypeError, ValueError) as error:
             raise Http404("This payment request is unavailable.") from error
         quote = quote_for_payment_request(lead)
-        if quote is None:
+        if quote is None or data.get("offer") != quote["offer_id"]:
             raise Http404("This payment request is unavailable.")
         response = render(request, "leads/payment_request.html", {
             "quote": quote, "schedule": lead.preferred_schedule, "qr_url": settings.PAYMENT_QR_URL,
@@ -45,15 +45,19 @@ def accept_saved_drawer(response):
 class ConfirmManualAdvanceView(LoginRequiredMixin, View):
     def get(self, request, pk):
         lead = get_accessible_lead(request.user, pk)
-        context = {"lead": lead, "form": ManualAdvanceForm(lead=lead)}
-        if quote_for_payment_request(lead) is not None:
+        return self.render_form(request, lead, ManualAdvanceForm(lead=lead))
+
+    def render_form(self, request, lead, form, status=200):
+        context = {"lead": lead, "form": form}
+        if (quote := quote_for_payment_request(lead)) is not None:
             token = signing.dumps(
-                {"lead": lead.pk, "schedule": lead.preferred_schedule_id, "group": lead.group_size},
+                {"lead": lead.pk, "schedule": lead.preferred_schedule_id, "group": lead.group_size, "offer": quote["offer_id"]},
                 salt="leads.manual-payment", compress=True,
             )
             from django.urls import reverse
             context["payment_page_url"] = request.build_absolute_uri(reverse("leads:payment_request", args=[token]))
-        return render(request, "leads/drawers/confirm_advance.html", context)
+        context["quote"] = quote or manual_advance_quote(lead)
+        return render(request, "leads/drawers/confirm_advance.html", context, status=status)
 
     def post(self, request, pk):
         from apps.bookings.services.manual_advance import confirm_manual_advance
@@ -66,12 +70,8 @@ class ConfirmManualAdvanceView(LoginRequiredMixin, View):
                     pricing=form.cleaned_data["pricing"], amount=form.cleaned_data["amount"],
                     transaction_id=form.cleaned_data["transaction_id"])
                 return accept_saved_drawer(render(request, "leads/drawers/confirm_advance.html", {"lead": lead, "saved": f"Payment recorded and booking #{booking.pk} confirmed."}))
-            except (ValidationError, CapacityError, ValueError) as error:
+            except ValidationError as error:
+                form.add_error(None, error)
+            except (CapacityError, ValueError) as error:
                 form.add_error(None, str(error))
-        context = {"lead": lead, "manual_advance_form": form,
-                   "interaction_form": LeadInteractionForm(),
-                   "status_form": LeadStatusForm(initial={"status": lead.status}),
-                   "interactions": lead.interactions.select_related("created_by").order_by("-interaction_date"),
-                   "status_history": lead.status_history.select_related("changed_by").order_by("-changed_at"),
-                   "lead_bookings": lead.bookings.prefetch_related("payments").order_by("-created")}
-        return render(request, "leads/drawers/confirm_advance.html", {"lead": lead, "form": form}, status=400)
+        return self.render_form(request, lead, form, status=400)

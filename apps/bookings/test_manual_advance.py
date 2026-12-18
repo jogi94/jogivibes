@@ -40,6 +40,102 @@ class ManualAdvanceTests(TestCase):
     def confirm(self, lead, amount, tx):
         return confirm_manual_advance(user=self.staff, lead_id=lead.pk, pricing=self.pricing, amount=amount, transaction_id=tx)
 
+    def test_revised_offer_invalidates_previous_payment_link(self):
+        self.trip.status = "published"
+        self.trip.save()
+        self.client.force_login(self.staff)
+        url = reverse("leads:lead_offer", args=[self.lead.pk])
+        payment = reverse("leads:confirm_manual_advance", args=[self.lead.pk])
+        data = dict(schedule=self.schedule.pk, package=self.pricing.schedule_package.package_id,
+                    amount="20000", reason="Group discount")
+        self.assertEqual(self.client.post(url, data).status_code, 200)
+        link = self.client.get(payment).context["payment_page_url"]
+        self.assertContains(self.client.get(link), "42000.00")
+        self.assertContains(self.client.get(url), "Group discount")
+        self.assertEqual(self.client.post(url, dict(data, amount="", reason="")).status_code, 200)
+        self.assertEqual(self.client.get(link).status_code, 404)
+        self.assertEqual(list(self.lead.offers.values_list("amount", flat=True)), [22000, 20000])
+
+    def test_staff_cannot_negotiate_price(self):
+        from django.core.exceptions import PermissionDenied
+        from apps.leads.services import configure_lead_offer
+        self.staff.is_superuser = False
+        with self.assertRaises(PermissionDenied):
+            configure_lead_offer(user=self.staff, lead_id=self.lead.pk, schedule=self.schedule,
+                                 package=self.pricing.schedule_package.package, amount=20000, reason="Group")
+        self.assertFalse(self.lead.offers.exists())
+
+    def test_revised_price_shows_minimum_and_shortfall(self):
+        lead = self.new_lead("9876543211", self.other, 1)
+        self.client.force_login(self.staff)
+        offer_url = reverse("leads:lead_offer", args=[lead.pk])
+        for amount in ("26000", "27000"):
+            response = self.client.post(offer_url, dict(schedule=self.other.pk,
+                package=self.pricing.schedule_package.package_id, amount=amount, reason="Negotiated"))
+            self.assertEqual(response.status_code, 200)
+        url = reverse("leads:confirm_manual_advance", args=[lead.pk])
+        self.assertContains(self.client.get(url), "₹8,100")
+        data = dict(pricing=lead.offers.first().pricing_id, transaction_id="TEST-27", verified="on")
+        for amount, warning in [("7800", "₹300.00 short"), ("27001", "cannot exceed")]:
+            response = self.client.post(url, dict(data, amount=amount))
+            self.assertContains(response, warning, status_code=400)
+            self.assertContains(response, 'role="alert" style="color: #b42318', status_code=400)
+            self.assertFalse(lead.bookings.exists())
+        self.assertContains(self.client.post(url, dict(data, amount="8100")), "Payment recorded")
+
+    def test_history_shows_remaining_agreed_balance(self):
+        from apps.bookings.services.payment import create_payment, mark_payment_paid
+        from apps.bookings.enums import PaymentMethod, PaymentProvider
+        lead = self.new_lead("9876543211", self.other, 1)
+        self.client.force_login(self.staff)
+        self.client.post(reverse("leads:lead_offer", args=[lead.pk]), dict(
+            schedule=self.other.pk, package=self.pricing.schedule_package.package_id,
+            amount="26000", reason="Negotiated"))
+        self.pricing = lead.offers.get().pricing
+        booking = self.confirm(lead, "7800", "ADV-1")
+        payment = create_payment(booking_id=booking.pk, amount=Decimal("18200"), currency="INR",
+                                 method=PaymentMethod.UPI, provider=PaymentProvider.MANUAL,
+                                 created_by=self.staff, provider_transaction_id="BAL-1")
+        url = reverse("leads:lead_transactions", args=[lead.pk])
+        history = self.client.get(url)
+        self.assertContains(history, "₹26,000")
+        self.assertContains(history, "₹7,800")
+        self.assertContains(history, "Unpaid amount")
+        self.assertContains(history, "₹18,200")
+        mark_payment_paid(payment_id=payment.pk, processed_by=self.staff)
+        self.assertContains(self.client.get(url), "Unpaid amount</dt><dd>₹0</dd>")
+
+    def test_admin_discount_is_per_enquiry(self):
+        from apps.bookings.services.manual_advance import quote_for_payment_request
+        from apps.leads.forms import LeadOfferForm
+        self.trip.status = "published"
+        self.trip.save()
+        data = dict(schedule=self.other.pk, package=self.pricing.schedule_package.package_id, amount="26000")
+        self.assertIn("reason", LeadOfferForm(data, lead=self.lead).errors)
+        data["reason"] = "Returning traveller"
+        self.client.force_login(self.staff)
+        url = reverse("leads:lead_offer", args=[self.lead.pk])
+        self.assertContains(self.client.get(url), "Delhi · ₹30,000")
+        response = self.client.post(url, data)
+        self.assertContains(response, "Trip offer saved")
+        self.lead.refresh_from_db()
+        offer = self.lead.offers.get()
+        self.assertEqual(offer.created_by, self.staff)
+        self.assertEqual(offer.reason, data["reason"])
+        self.assertEqual(offer.pricing.amount, 30000)
+        detail = self.client.get(reverse("leads:lead_detail", args=[self.lead.pk]))
+        self.assertContains(detail, "Agreed price <strong>₹26,000</strong> per traveller")
+        self.assertContains(detail, "Published ₹30,000")
+        self.assertEqual(quote_for_payment_request(self.lead)["advance"], 54600)
+        other = self.new_lead("9876543211", self.other, 1)
+        self.assertEqual(quote_for_payment_request(other)["total"], 30000)
+        self.pricing = offer.pricing
+        with self.assertRaises(ValidationError):
+            self.confirm(self.lead, "54599", "LOW")
+        booking = self.confirm(self.lead, "54600", "AGREED")
+        self.assertEqual(booking.discount_amount, 28000)
+        self.assertEqual(booking.final_amount, 182000)
+
     def test_payment_and_shared_capacity(self):
         booking = self.confirm(self.lead, "46200", "UPI-001")
         self.assertEqual(booking.payments.get().status, PaymentStatus.PAID)

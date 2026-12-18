@@ -195,14 +195,14 @@ def update_lead(*, user, lead_id, assigned_to=None, preferred_departure_month=No
 
 
 @transaction.atomic
-def configure_lead_offer(*, user, lead_id, schedule, package, amount):
-    """Save the selected published Annapurna offer through the CRM workflow."""
+def configure_lead_offer(*, user, lead_id, schedule, package, amount, reason=""):
+    """Record an enquiry-specific agreement against the standard price."""
     if not is_crm_admin(user):
         raise PermissionDenied("Only CRM Admin can configure a lead's trip offer.")
     lead = Lead.objects.select_for_update(of=("self",)).select_related("trip").get(pk=lead_id)
     from apps.bookings.models import TripSchedule
     from apps.trips.models import Pricing, SchedulePackage
-    from apps.trips.annapurna_offer import ANNAPURNA_PRICES
+    from apps.trips.annapurna_offer import published_offer_price
     from apps.trips.enums import PricingType
     from django.utils import timezone
 
@@ -212,44 +212,40 @@ def configure_lead_offer(*, user, lead_id, schedule, package, amount):
         raise ValidationError("Select an active package for this trip.")
     if "annapurna base camp" not in lead.trip.name.casefold():
         raise ValidationError("CRM offer setup is currently available for Annapurna Base Camp only.")
-    expected = ANNAPURNA_PRICES.get(schedule.joining_point)
-    if expected is None or amount != expected:
-        raise ValidationError("The price must match the offer for the selected departure city.")
+    expected = published_offer_price(schedule.joining_point)
+    from apps.bookings.enums import BookingStatus
+    if lead.bookings.filter(status__in=[BookingStatus.PENDING, BookingStatus.CONFIRMED]).exists():
+        raise ValidationError("This enquiry already has an active booking.")
+    if schedule.start_date < timezone.localdate() or expected is None:
+        raise ValidationError("Select a future departure with a published price.")
+    reason = reason.strip()
+    if not 1 <= amount <= expected or (amount < expected and not reason):
+        raise ValidationError("Use the published price or provide a discount reason.")
 
     schedule_package, _ = SchedulePackage.objects.get_or_create(
-        trip_schedule=schedule,
-        package=package,
+        trip_schedule=schedule, package=package,
         defaults={"is_available": True, "created_by": user, "modified_by": user},
     )
-    schedule_package.is_available = True
-    schedule_package.retired_at = None
-    schedule_package.modified_by = user
-    schedule_package.save(update_fields=["is_available", "retired_at", "modified_by", "modified"])
-
+    if not schedule_package.is_available or schedule_package.retired_at:
+        raise ValidationError("This package is unavailable for the selected departure.")
     now = timezone.now()
-    active_price = Pricing.objects.filter(
-        schedule_package=schedule_package,
-        pricing_type=PricingType.STANDARD,
-        is_active=True,
-        retired_at__isnull=True,
-        effective_from__lte=now,
-    ).filter(Q(effective_until__isnull=True) | Q(effective_until__gt=now)).first()
-    if not active_price or active_price.amount != amount or active_price.currency != "INR":
-        Pricing.objects.filter(
-            schedule_package=schedule_package,
-            pricing_type=PricingType.STANDARD,
-            is_active=True,
-        ).update(is_active=False, retired_at=now, modified_by=user, modified=now)
-        Pricing.objects.create(
-            schedule_package=schedule_package,
-            pricing_type=PricingType.STANDARD,
-            amount=amount,
-            currency="INR",
-            effective_from=now,
-            is_active=True,
-            created_by=user,
-            modified_by=user,
+    prices = Pricing.objects.filter(schedule_package=schedule_package,
+                                    pricing_type=PricingType.STANDARD, is_active=True)
+    price = prices.filter(retired_at__isnull=True, effective_from__lte=now).filter(
+        Q(effective_until__isnull=True) | Q(effective_until__gt=now)
+    ).first()
+    if price is None:
+        if prices.filter(Q(effective_until__isnull=True) | Q(effective_until__gt=now)).exists():
+            raise ValidationError("Check the scheduled package pricing before saving.")
+        price = Pricing.objects.create(
+            schedule_package=schedule_package, pricing_type=PricingType.STANDARD,
+            amount=expected, currency="INR", effective_from=now, is_active=True,
+            created_by=user, modified_by=user,
         )
+    if price.amount != expected or price.currency != "INR":
+        raise ValidationError("The package price differs from the published offer. Review the package first.")
+    lead.offers.create(pricing=price, published_amount=expected, amount=amount,
+                       reason=reason, created_by=user)
 
     lead.preferred_schedule = schedule
     lead.preferred_departure_date = schedule.start_date

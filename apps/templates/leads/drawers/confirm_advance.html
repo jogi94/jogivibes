@@ -11,12 +11,19 @@
           up-history="false"
           up-layer="current"
           up-submit up-target=".crm-drawer">
-        {% csrf_token %}{{ form.non_field_errors }}{% for field in form %}
+        {% csrf_token %}
+        {% for error in form.non_field_errors %}
+            <p role="alert" style="color: #b42318; font-weight: 600">{{ error }}</p>
+        {% endfor %}
+        {% for field in form %}
         <div class="lead-form-field">
             <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {% if field.name == "amount" and quote %}
+                <p>Minimum advance (30%) <strong>₹{{ quote.advance|floatformat:"-2g" }}</strong> · Trip total ₹{{ quote.total|floatformat:"-2g" }}</p>
+            {% endif %}
             {{ field }}
             {% for error in field.errors %}
-            <small class="lead-form-error">{{ error }}</small>
+            <small class="lead-form-error" role="alert" style="color: #b42318; font-weight: 600">{{ error }}</small>
             {% endfor %}
         </div>
         {% endfor %}

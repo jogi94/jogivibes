@@ -17,9 +17,18 @@
                     <div><dt>{{ city }}</dt><dd>₹{{ amount|floatformat:"0g" }}</dd></div>
                 {% endfor %}
             </dl>
-            <p class="crm-action__muted">Choose an open departure and package for advance confirmation.</p>
+            <p class="crm-action__muted">Check the joining city before saving.</p>
         </div>
 
+        {% if offer_history %}
+            <details>
+                <summary>Offer history · latest ₹{{ offer_history.0.amount|floatformat:"2g" }} per traveller</summary>
+                {% for offer in offer_history %}
+                    <p>{{ offer.created_at }} · {{ offer.created_by }} · {{ offer.pricing.schedule_package.trip_schedule.joining_point }} · {{ offer.pricing.schedule_package.trip_schedule.start_date }} · {{ offer.pricing.schedule_package.package.name }}<br>
+                    Published ₹{{ offer.published_amount|floatformat:"2g" }} · Agreed ₹{{ offer.amount|floatformat:"2g" }}{% if offer.reason %} · {{ offer.reason }}{% endif %}</p>
+                {% endfor %}
+            </details>
+        {% endif %}
         <form class="crm-action__form" method="post" action="{% url 'leads:lead_offer' lead.pk %}"
               up-submit up-layer="current" up-target=".crm-action"
               up-fail-target=".crm-action" up-history="false" up-disable>

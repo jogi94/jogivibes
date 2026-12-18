@@ -13,6 +13,7 @@ from apps.leads.enums import (
 from apps.leads.models import Contact
 from apps.leads.selectors import enquiry_joining_points, enquiry_schedules_for_trip
 from apps.trips.models import Trip
+from apps.trips.annapurna_offer import published_offer_price
 from apps.trips.enums import TripStatus
 from apps.leads.utils import normalize_phone_number
 from django.core.exceptions import ValidationError
@@ -300,6 +301,13 @@ class ManualAdvanceForm(forms.Form):
                 schedule_package__is_available=True,
                 is_active=True, retired_at__isnull=True, pricing_type="standard",
             )
+            offer = lead.offers.first()
+            if offer:
+                field = self.fields["pricing"]
+                field.queryset = field.queryset.filter(pk=offer.pricing_id)
+                field.label_from_instance = lambda price: (
+                    f"{price.schedule_package.package.name} · ₹{offer.amount:,.2f} per traveller"
+                )
 
 
 class LeadReassignmentForm(forms.Form):
@@ -317,12 +325,22 @@ class LeadReassignmentForm(forms.Form):
         ).order_by("first_name", "last_name", "phone_number")
 
 
-class LeadOfferForm(forms.Form):
-    from apps.bookings.models import TripSchedule
+class OfferScheduleField(forms.ModelChoiceField):
+    def label_from_instance(self, schedule):
+        city = (schedule.joining_point or "").strip()
+        price = published_offer_price(city)
+        label = f"₹{price:,.0f}" if price is not None else "No published price"
+        return f"{schedule.start_date:%d %b %Y} · {city or 'City missing'} · {label}"
 
-    schedule = forms.ModelChoiceField(queryset=TripSchedule.objects.none())
+
+class LeadOfferForm(forms.Form):
+    schedule = OfferScheduleField(queryset=TripSchedule.objects.none(), label="Departure and price per traveller")
     package = forms.ModelChoiceField(queryset=Package.objects.none())
-    amount = forms.DecimalField(max_digits=12, decimal_places=2, min_value=1, label="Agreed price per traveller (INR)")
+
+    amount = forms.DecimalField(required=False, max_digits=12, decimal_places=2, min_value=1,
+                                label="Agreed price per traveller (INR)",
+                                help_text="Leave blank to use the published price. A discount applies only to this enquiry.")
+    reason = forms.CharField(required=False, max_length=500, label="Discount reason")
 
     def __init__(self, *args, lead=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -338,23 +356,24 @@ class LeadOfferForm(forms.Form):
             ).order_by("name")
             if lead.preferred_schedule_id:
                 self.initial.setdefault("schedule", lead.preferred_schedule_id)
-                from apps.trips.annapurna_offer import ANNAPURNA_PRICES
-                offer_amount = ANNAPURNA_PRICES.get(lead.preferred_schedule.joining_point)
-                if offer_amount is not None:
-                    self.initial.setdefault("amount", offer_amount)
 
     def clean(self):
-        cleaned = super().clean()
-        schedule = cleaned.get("schedule")
-        amount = cleaned.get("amount")
-        if schedule and amount is not None:
-            from apps.trips.annapurna_offer import ANNAPURNA_PRICES
-            if "annapurna base camp" not in self.lead.trip.name.casefold():
-                raise forms.ValidationError("Staff pricing setup is currently available for Annapurna Base Camp only.")
-            expected = ANNAPURNA_PRICES.get(schedule.joining_point)
-            if expected is None or amount != expected:
-                raise forms.ValidationError("Choose the published offer price for this departure city.")
-        return cleaned
+        data = super().clean()
+        schedule = data.get("schedule")
+        if not schedule or "amount" not in data:
+            return data
+        if "annapurna base camp" not in self.lead.trip.name.casefold():
+            raise forms.ValidationError("Staff pricing setup is currently available for Annapurna Base Camp only.")
+        published = published_offer_price(schedule.joining_point)
+        if published is None:
+            self.add_error("schedule", "This departure has no published price. Check the joining city.")
+        elif data["amount"] is None:
+            data["amount"] = published
+        elif data["amount"] > published:
+            self.add_error("amount", "The agreed price cannot exceed the published price.")
+        elif data["amount"] < published and not data.get("reason"):
+            self.add_error("reason", "Enter a reason for this discount.")
+        return data
 
 
 class LeadPhoneVerificationForm(forms.Form):
