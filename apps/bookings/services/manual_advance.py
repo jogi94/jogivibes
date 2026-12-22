@@ -16,7 +16,7 @@ from apps.leads.permissions import get_accessible_lead
 from apps.leads.permissions import is_crm_admin
 from apps.leads.enums import LeadStatus
 from apps.leads.services import change_lead_status
-from apps.trips.annapurna_offer import ANNAPURNA_PRICES, annapurna_quote
+from apps.trips.annapurna_offer import annapurna_quote
 from apps.trips.enums import PricingType, TripStatus
 from apps.trips.models import Pricing
 
@@ -72,18 +72,16 @@ def configure_advance_pool(*, user, lead_id, schedule_ids, pool_id=None):
 
 
 def _advance_city(lead, schedule):
-    if not schedule or not schedule.capacity_pool_id or schedule.capacity_pool.capacity != 10:
-        raise ValidationError("A shared 10-seat capacity pool must be configured first.")
+    if not schedule:
+        raise ValidationError("Select an open departure first.")
     if schedule.status not in (TripScheduleStatus.PUBLISHED, TripScheduleStatus.ACTIVE):
         raise ValidationError("The selected departure is not open for booking.")
     if schedule.start_date < timezone.localdate():
         raise ValidationError("The selected departure has already passed.")
-    if (not lead.trip_id or "annapurna base camp" not in lead.trip.name.casefold()
-            or schedule.trip_id != lead.trip_id or schedule.capacity_pool.trip_id != lead.trip_id):
-        raise ValidationError("This payment flow is only for an Annapurna Base Camp enquiry.")
-    city = next((name for name in ANNAPURNA_PRICES if name.casefold() == schedule.joining_point.strip().casefold()), None)
-    if city is None:
-        raise ValidationError("This departure has no agreed advance price.")
+    if (not lead.trip_id or schedule.trip_id != lead.trip_id
+            or (schedule.capacity_pool_id and schedule.capacity_pool.trip_id != lead.trip_id)):
+        raise ValidationError("This departure does not belong to the enquiry's trip.")
+    city = (schedule.joining_point or "").strip()
     if lead.bookings.filter(status__in=(BookingStatus.PENDING, BookingStatus.CONFIRMED)).exists():
         raise ValidationError("This enquiry already has an active booking.")
     return city
@@ -100,7 +98,6 @@ def _advance_prices(schedule, city):
         schedule_package__package__trip_id=schedule.trip_id,
         pricing_type=PricingType.STANDARD,
         currency="INR",
-        amount=ANNAPURNA_PRICES[city],
         is_active=True,
         retired_at__isnull=True,
         effective_from__lte=now,
@@ -108,10 +105,18 @@ def _advance_prices(schedule, city):
 
 
 def _agreed_quote(lead, schedule, city, pricing_id=None):
-    prices = _advance_prices(schedule, city)
     offer = lead.offers.first()
     if offer:
-        prices = prices.filter(pk=offer.pricing_id, amount=offer.published_amount)
+        prices = Pricing.objects.filter(
+            pk=offer.pricing_id, amount=offer.published_amount, currency="INR",
+            pricing_type=PricingType.STANDARD, schedule_package__trip_schedule=schedule,
+            schedule_package__is_available=True, schedule_package__retired_at__isnull=True,
+            schedule_package__package__is_active=True,
+            schedule_package__package__retired_at__isnull=True,
+            schedule_package__package__trip_id=schedule.trip_id,
+        )
+    else:
+        prices = _advance_prices(schedule, city)
     if pricing_id is not None:
         prices = prices.filter(pk=pricing_id)
     price = prices.first()

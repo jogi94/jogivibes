@@ -13,7 +13,7 @@ from apps.leads.enums import (
 from apps.leads.models import Contact
 from apps.leads.selectors import enquiry_joining_points, enquiry_schedules_for_trip
 from apps.trips.models import Trip
-from apps.trips.annapurna_offer import published_offer_price
+from apps.trips.price_selectors import current_standard_prices
 from apps.trips.enums import TripStatus
 from apps.leads.utils import normalize_phone_number
 from django.core.exceptions import ValidationError
@@ -339,7 +339,12 @@ class ManualAdvanceForm(PaymentProofForm):
             offer = lead.offers.first()
             if offer:
                 field = self.fields["pricing"]
-                field.queryset = field.queryset.filter(pk=offer.pricing_id)
+                field.queryset = self.Pricing.objects.filter(
+                    pk=offer.pricing_id, schedule_package__trip_schedule_id=lead.preferred_schedule_id,
+                    schedule_package__is_available=True, schedule_package__retired_at__isnull=True,
+                    schedule_package__package__is_active=True, schedule_package__package__retired_at__isnull=True,
+                    pricing_type="standard", currency="INR",
+                )
                 field.label_from_instance = lambda price: (
                     f"{price.schedule_package.package.name} · ₹{offer.amount:,.2f} per traveller"
                 )
@@ -369,9 +374,7 @@ class LeadReassignmentForm(forms.Form):
 class OfferScheduleField(forms.ModelChoiceField):
     def label_from_instance(self, schedule):
         city = (schedule.joining_point or "").strip()
-        price = published_offer_price(city)
-        label = f"₹{price:,.0f}" if price is not None else "No published price"
-        return f"{schedule.start_date:%d %b %Y} · {city or 'City missing'} · {label}"
+        return f"{schedule.start_date:%d %b %Y} · {city or 'City missing'}"
 
 
 class LeadOfferForm(forms.Form):
@@ -401,18 +404,19 @@ class LeadOfferForm(forms.Form):
     def clean(self):
         data = super().clean()
         schedule = data.get("schedule")
-        if not schedule or "amount" not in data:
+        package = data.get("package")
+        if not schedule or not package or "amount" not in data:
             return data
-        if "annapurna base camp" not in self.lead.trip.name.casefold():
-            raise forms.ValidationError("Staff pricing setup is currently available for Annapurna Base Camp only.")
-        published = published_offer_price(schedule.joining_point)
-        if published is None:
-            self.add_error("schedule", "This departure has no published price. Check the joining city.")
+        price = current_standard_prices().filter(
+            schedule_package__trip_schedule=schedule, schedule_package__package=package
+        ).first()
+        if not price:
+            self.add_error("package", "No active published INR price for this departure and package.")
         elif data["amount"] is None:
-            data["amount"] = published
-        elif data["amount"] > published:
+            data["amount"] = price.amount
+        elif data["amount"] > price.amount:
             self.add_error("amount", "The agreed price cannot exceed the published price.")
-        elif data["amount"] < published and not data.get("reason"):
+        elif data["amount"] < price.amount and not data.get("reason"):
             self.add_error("reason", "Enter a reason for this discount.")
         return data
 

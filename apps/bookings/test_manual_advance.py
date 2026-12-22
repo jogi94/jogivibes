@@ -31,6 +31,8 @@ class ManualAdvanceTests(TestCase):
         package = Package.objects.create(trip=self.trip, name="Trek", slug="trek")
         package_for_schedule = SchedulePackage.objects.create(trip_schedule=self.schedule, package=package)
         self.pricing = Pricing.objects.create(schedule_package=package_for_schedule, amount=Decimal("22000"), currency="INR", effective_from=timezone.now()-timedelta(days=1))
+        other_package = SchedulePackage.objects.create(trip_schedule=self.other, package=package)
+        Pricing.objects.create(schedule_package=other_package, amount=Decimal("30000"), currency="INR", effective_from=timezone.now()-timedelta(days=1))
         self.lead = self.new_lead("9876543210", self.schedule, 7)
 
     def new_lead(self, phone, schedule, quantity):
@@ -115,7 +117,7 @@ class ManualAdvanceTests(TestCase):
         data["reason"] = "Returning traveller"
         self.client.force_login(self.staff)
         url = reverse("leads:lead_offer", args=[self.lead.pk])
-        self.assertContains(self.client.get(url), "Delhi · ₹30,000")
+        self.assertContains(self.client.get(url), "₹30,000")
         response = self.client.post(url, data)
         self.assertContains(response, "Trip offer saved")
         self.lead.refresh_from_db()

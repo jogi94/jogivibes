@@ -1,5 +1,10 @@
 from django import forms
-from django.contrib import admin
+from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import IntegrityError, transaction
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import path, reverse
+from django.utils.html import format_html
 from django.utils import timezone
 
 from apps.core.admin import TrackedModelAdminMixin
@@ -303,6 +308,7 @@ class PricingAdmin(TrackedModelAdminMixin, admin.ModelAdmin):
 
     readonly_fields = (
         "effective_period",
+        "replacement_link",
         "created",
         "modified",
         "created_by",
@@ -315,7 +321,7 @@ class PricingAdmin(TrackedModelAdminMixin, admin.ModelAdmin):
             "Pricing target",
             {"fields": ("schedule_package", "pricing_type", "customer")},
         ),
-        ("Price", {"fields": ("amount", "currency")}),
+        ("Price", {"fields": ("amount", "currency", "replacement_link")}),
         (
             "Validity",
             {
@@ -336,6 +342,47 @@ class PricingAdmin(TrackedModelAdminMixin, admin.ModelAdmin):
             },
         ),
     )
+
+    def get_urls(self):
+        return [path("<path:object_id>/replace-price/", self.admin_site.admin_view(self.replace_price), name="trips_pricing_replace_price")] + super().get_urls()
+
+    @admin.display(description="Change price")
+    def replacement_link(self, obj):
+        if obj and obj.is_active and not obj.retired_at:
+            return format_html('<a href="{}">Replace price</a> (keeps the old record)', reverse("admin:trips_pricing_replace_price", args=[obj.pk]))
+        return "This price is retired."
+
+    def replace_price(self, request, object_id):
+        old = get_object_or_404(Pricing, pk=object_id)
+        if not self.has_change_permission(request, old) or not self.has_add_permission(request):
+            raise PermissionDenied
+        class ReplacementForm(forms.Form):
+            amount = forms.DecimalField(label="New price", max_digits=12, decimal_places=2, min_value=0.01)
+        form = ReplacementForm(request.POST or None)
+        if request.method == "POST" and form.is_valid():
+            try:
+                with transaction.atomic():
+                    old = Pricing.objects.select_for_update().get(pk=old.pk)
+                    now = timezone.now()
+                    if not old.is_active or old.retired_at or old.effective_from > now or (old.effective_until and old.effective_until <= now):
+                        raise ValidationError("Only a currently effective active price can be replaced.")
+                    old.is_active = False
+                    old.retired_at = now
+                    old.modified_by = request.user
+                    old.save(update_fields=["is_active", "retired_at", "modified_by", "modified"])
+                    new = Pricing(schedule_package=old.schedule_package, pricing_type=old.pricing_type,
+                        customer=old.customer, amount=form.cleaned_data["amount"], currency=old.currency,
+                        effective_from=now, effective_until=old.effective_until,
+                        created_by=request.user, modified_by=request.user)
+                    new.full_clean()
+                    new.save()
+            except (ValidationError, IntegrityError) as exc:
+                form.add_error(None, "Could not replace this price. Check for overlapping prices and try again.")
+            else:
+                self.message_user(request, "Price replaced. The previous price remains in the history.", messages.SUCCESS)
+                return redirect("admin:trips_pricing_change", new.pk)
+        return render(request, "admin/trips/pricing/replace_price.html", {**self.admin_site.each_context(request),
+            "title": "Replace price", "opts": self.model._meta, "original": old, "form": form})
 
     def get_readonly_fields(self, request, obj=None):
         fields = list(super().get_readonly_fields(request, obj))

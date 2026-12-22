@@ -11,7 +11,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.views.generic import ListView, DetailView, FormView, DeleteView
 from dynamic_preferences.registries import global_preferences_registry
 from apps.bookings.services.manual_advance import quote_for_payment_request
-from apps.trips.annapurna_offer import ANNAPURNA_PRICES
+from apps.trips.price_selectors import current_standard_prices
 from apps.trips.models import Trip
 from apps.leads.models import Contact, Lead, EnquiryLink
 from apps.leads.permissions import get_accessible_leads, get_accessible_lead
@@ -484,7 +484,6 @@ class LeadDetailView(LoginRequiredMixin, DetailView):
         context["can_manage_offer"] = (
             context["can_manage_lead"]
             and self.object.trip_id is not None
-            and "annapurna base camp" in self.object.trip.name.casefold()
         )
         context["interaction_form"] = LeadInteractionForm()
         context["status_form"] = LeadStatusForm(initial={"status": self.object.status})
@@ -630,7 +629,13 @@ class LeadOfferDrawerView(LeadDrawerView):
         return render(request, self.template_name, {
             "lead": self.lead,
             "form": form,
-            "published_prices": ANNAPURNA_PRICES,
+            "published_prices": current_standard_prices().filter(
+                schedule_package__trip_schedule__trip=self.lead.trip,
+                schedule_package__trip_schedule__status__in=["published", "active"],
+                schedule_package__trip_schedule__start_date__gte=timezone.localdate(),
+            ).select_related("schedule_package__trip_schedule", "schedule_package__package").order_by(
+                "schedule_package__trip_schedule__start_date", "schedule_package__package__name"
+            ),
             "offer_history": self.lead.offers.select_related(
                 "created_by", "pricing__schedule_package__trip_schedule", "pricing__schedule_package__package"
             ),

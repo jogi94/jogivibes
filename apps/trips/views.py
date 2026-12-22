@@ -103,10 +103,6 @@ class TripListView(ListView):
                 lowest_offer = min(comparable_offers, key=lambda offer: offer["amount"])
                 trip.card_price = lowest_offer["amount"]
                 trip.card_currency = lowest_offer["currency"]
-            elif "annapurna base camp" in trip.name.casefold():
-                from apps.trips.annapurna_offer import annapurna_quote
-                trip.card_price = annapurna_quote("Pokhara")["unit_price"]
-                trip.card_currency = "INR"
         context["trips"] = trips
         context.update({"light_navigation": True, "page": self.page, "posts": posts,
                         "seasons": Season.choices, "categories": get_trip_categories()})
@@ -227,11 +223,6 @@ class TripDetailView(SingleObjectMixin, WebsiteEnquiryView):
                     related.card_price = lowest_offer["amount"]
                     related.card_currency = lowest_offer["currency"]
                     related.card_price_point = lowest_offer["schedule_package__trip_schedule__joining_point"]
-                elif "annapurna base camp" in related.name.casefold():
-                    from apps.trips.annapurna_offer import annapurna_quote
-                    related.card_price = annapurna_quote("Pokhara")["unit_price"]
-                    related.card_currency = "INR"
-                    related.card_price_point = "Pokhara"
             context["related_trips"] = related_trips
         context["has_downloadable_itinerary"] = bool(
             itinerary and (itinerary.itinerary_pdf or itinerary.published_days)
@@ -242,10 +233,25 @@ class TripDetailView(SingleObjectMixin, WebsiteEnquiryView):
             if lead:
                 fallback_url, direct_url = itinerary_download_links(lead)
                 context["itinerary_download_url"] = direct_url or fallback_url
-        if "annapurna base camp" in self.object.name.casefold():
-            from apps.trips.annapurna_offer import ANNAPURNA_PRICES, annapurna_quote
-            context["annapurna_prices"] = [annapurna_quote(city) for city in ANNAPURNA_PRICES]
-            context["pokhara_price"] = annapurna_quote("Pokhara")["unit_price"]
+        now = timezone.now()
+        offers = list(Pricing.objects.filter(
+            schedule_package__trip_schedule__trip=self.object,
+            schedule_package__trip_schedule__status__in=(TripScheduleStatus.PUBLISHED, TripScheduleStatus.ACTIVE),
+            schedule_package__trip_schedule__start_date__gte=timezone.localdate(),
+            schedule_package__is_available=True, schedule_package__retired_at__isnull=True,
+            schedule_package__package__is_active=True, schedule_package__package__retired_at__isnull=True,
+            pricing_type=PricingType.STANDARD, is_active=True, retired_at__isnull=True,
+            effective_from__lte=now,
+        ).filter(Q(effective_until__isnull=True) | Q(effective_until__gt=now)).values(
+            "amount", "currency", "schedule_package__trip_schedule__joining_point"
+        ))
+        inr_offers = [offer for offer in offers if offer["currency"] == "INR"]
+        comparable = inr_offers or (offers if len({offer["currency"] for offer in offers}) == 1 else [])
+        if comparable:
+            offer = min(comparable, key=lambda item: item["amount"])
+            context["display_price"] = offer["amount"]
+            context["display_currency"] = offer["currency"]
+            context["display_price_point"] = offer["schedule_package__trip_schedule__joining_point"]
         return context
 
     def get_queryset(self):

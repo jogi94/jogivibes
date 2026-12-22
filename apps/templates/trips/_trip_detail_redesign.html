@@ -15,7 +15,7 @@
   {% if trip.status == 'published' %}
   <aside class="trip-mobile-booking" aria-label="Quick trip booking">
     <div class="trip-mobile-booking-summary">
-      {% if pokhara_price %}<p class="trip-price-label">From Pokhara</p><p class="trip-price-value">₹{{ pokhara_price|floatformat:0 }} <span>/ person</span></p>{% else %}<p class="trip-price-note">Plan your trip</p>{% endif %}
+      {% if display_price %}<p class="trip-price-label">From{% if display_price_point %} {{ display_price_point }}{% endif %}</p><p class="trip-price-value">{% if display_currency == "INR" %}₹{% else %}{{ display_currency }} {% endif %}{{ display_price|floatformat:0 }} <span>/ person</span></p>{% else %}<p class="trip-price-note">Plan your trip</p>{% endif %}
       {% with next_departure=trip_departures.0 %}{% if next_departure %}<p class="trip-mobile-next-departure">Next departure · {{ next_departure.label }}</p>{% endif %}{% endwith %}
     </div>
     <div class="trip-mobile-booking-actions">
@@ -68,10 +68,10 @@
     {% if trip.status == 'published' %}
       <aside class="trip-booking-sidebar" aria-label="Trip booking">
         <section class="trip-price-card" aria-label="Trip price">
-          {% if pokhara_price %}
-            <p class="trip-price-label">From Pokhara</p>
-            <p class="trip-price-value">₹{{ pokhara_price|floatformat:0 }} <span>/ person</span></p>
-            <p class="trip-price-note">Per traveller · Pokhara departure</p>
+          {% if display_price %}
+            <p class="trip-price-label">From{% if display_price_point %} {{ display_price_point }}{% endif %}</p>
+            <p class="trip-price-value">{% if display_currency == "INR" %}₹{% else %}{{ display_currency }} {% endif %}{{ display_price|floatformat:0 }} <span>/ person</span></p>
+            <p class="trip-price-note">Per traveller{% if display_price_point %} · {{ display_price_point }} departure{% endif %}</p>
           {% else %}
             <h2>Plan your trip</h2>
             <p class="trip-price-note">Contact our team for trip details and pricing.</p>

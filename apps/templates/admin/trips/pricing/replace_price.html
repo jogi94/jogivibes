@@ -1,0 +1,6 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<p>Current price: {{ original.amount }} {{ original.currency }} for {{ original.schedule_package }}.</p>
+<p>The new price takes effect immediately. The previous record is kept for existing bookings and history.</p>
+<form method="post">{% csrf_token %}{{ form.as_p }}<input type="submit" value="Replace price"></form>
+{% endblock %}
