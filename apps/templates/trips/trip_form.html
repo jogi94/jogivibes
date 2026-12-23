@@ -14,7 +14,15 @@
             <h1>{% if object %}Edit{% else %}Create{% endif %} {% if is_event_form %}event{% else %}trip{% endif %}</h1>
             <p>{% if is_event_form %}Update event details and publishing settings.{% else %}Update trip details, route information, and publishing settings.{% endif %}</p>
         </div>
-        <button class="trip-form-button trip-form-button-primary" type="submit" form="trip-form">Save {% if is_event_form %}event{% else %}trip{% endif %}</button>
+        <div class="trip-form-header-actions">
+            {% if object and not is_event_form %}
+                <a class="trip-form-button" href="{% url 'trips:itinerary_edit' object.slug %}">Edit itinerary</a>
+                {% if perms.trips.change_pricing or perms.trips.add_pricing %}
+                <a class="trip-form-button" href="{% url 'trips:pricing_edit' object.slug %}">Edit prices</a>
+                {% endif %}
+            {% endif %}
+            <button class="trip-form-button trip-form-button-primary" type="submit" form="trip-form">Save {% if is_event_form %}event{% else %}trip{% endif %}</button>
+        </div>
     </header>
 
     <form method="post" enctype="multipart/form-data" id="trip-form" class="trip-form">

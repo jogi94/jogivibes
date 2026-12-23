@@ -30,6 +30,7 @@
 .trip-form-header::after { position: absolute; z-index: -1; top: -1.5rem; right: 0; width: min(52%, 640px); height: 140px; background: radial-gradient(ellipse at 70% 90%, rgb(204 225 199 / 48%), transparent 68%); content: ""; pointer-events: none; }
 .trip-form-eyebrow { margin-bottom: .35rem !important; color: #718078; font-size: .75rem; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; }
 .trip-form-header h1 { color: #1e392f; font-size: clamp(1.8rem, 2.5vw, 2.35rem); font-weight: 780; letter-spacing: -.045em; line-height: 1.12; }
+.trip-form-header-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
 .trip-form-header p:last-child { margin-top: .4rem; color: var(--trip-form-muted); font-size: .9rem; }
 .trip-form-button { display: inline-flex; min-height: 43px; align-items: center; justify-content: center; padding: .65rem 1.1rem; border: 1px solid transparent; border-radius: 10px; font: inherit; font-size: .86rem; font-weight: 750; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .trip-form-button-primary { background: var(--trip-form-green); color: #fff; box-shadow: 0 4px 12px rgb(23 100 67 / 15%); }

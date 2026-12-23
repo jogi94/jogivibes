@@ -1,0 +1,37 @@
+{% extends "trips/editor_base.html" %}
+{% load static %}
+{% block styles %}{{ block.super }}<link rel="stylesheet" href="{% static 'core/css/trip-form.css' %}">{% endblock %}
+{% block editor %}
+<div class="trip-form-page">
+    <nav class="trip-form-breadcrumbs"><a href="{% url 'trips:trip_update' trip.slug %}">Back to trip</a></nav>
+    <header class="trip-form-header"><div><p class="trip-form-eyebrow">Trips · Jogi Vibes</p><h1>Edit prices</h1><p>{{ trip.name }} · Standard prices per traveller</p></div></header>
+    {% for row in rows %}
+    <section class="trip-form-section">
+        <div class="trip-form-section-intro"><div><h2>{{ row.package.package.name }}</h2>
+            <p>{{ row.package.trip_schedule }}</p></div></div>
+        <div class="trip-form-section-fields">
+            {% if row.can_edit %}
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="package_id" value="{{ row.package.pk }}">
+                {{ row.form.non_field_errors }}
+                <div class="trip-form-field">
+                    {% if row.form.prefix %}
+                    <label for="{{ row.form.amount.id_for_label }}">Price per traveller (INR)</label>{{ row.form.amount }}
+                    {% else %}
+                    <label for="id_amount">Price per traveller (INR)</label>{{ row.form.amount }}
+                    {% endif %}
+                    {{ row.form.amount.errors }}
+                </div>
+                <button class="trip-form-button trip-form-button-primary" type="submit">Save price</button>
+            </form>
+            {% elif row.price %}<p>{{ row.price.amount }} {{ row.price.currency }} · Price editing unavailable for this account or currency.</p>
+            {% else %}<p>No current price. You need permission to add prices.</p>{% endif %}
+        </div>
+    </section>
+    {% empty %}
+    <p>No available departure packages. Add a departure and connect an active package before setting a price.</p>
+    <a class="trip-form-button" href="{% url 'trips:departure_add' trip.slug %}">Add departure</a>
+    {% endfor %}
+</div>
+{% endblock %}

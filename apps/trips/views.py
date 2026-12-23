@@ -280,6 +280,9 @@ class TripEditorMixin(PermissionRequiredMixin):
         return (user.is_staff or user.is_superuser) and super().test_func()
 
     def get_success_url(self):
+        if isinstance(self, TripUpdateView):
+            name = "trips:event_update" if self.event_type else "trips:trip_update"
+            return reverse_lazy(name, kwargs={"slug": self.object.slug})
         if self.request.user.has_perm("trips.change_trip"):
             return reverse_lazy("trips:itinerary_edit", kwargs={"slug": self.object.slug})
         return reverse_lazy("dashboard")
