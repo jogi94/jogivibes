@@ -1,0 +1,13 @@
+.git
+.venv
+.env
+.env.*
+media
+private_media
+*.sqlite3
+staticfiles
+.idea
+.junie
+__pycache__
+*.pyc
+gha-creds-*.json

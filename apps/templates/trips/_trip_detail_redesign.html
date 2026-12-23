@@ -19,10 +19,10 @@
       {% with next_departure=trip_departures.0 %}{% if next_departure %}<p class="trip-mobile-next-departure">Next departure · {{ next_departure.label }}</p>{% endif %}{% endwith %}
     </div>
     <div class="trip-mobile-booking-actions">
-      <a class="trip-itinerary-button" data-get-itinerary data-booking-intent="booking" href="{% url 'leads:website_enquiry' %}?trip={{ trip.pk }}">Book Now</a>
+      <a class="trip-itinerary-button" data-get-itinerary data-booking-intent="booking" href="{% url 'leads:website_enquiry' %}?trip={{ trip.slug|urlencode }}">Book Now</a>
       <div class="trip-secondary-actions">
-        <a class="trip-itinerary-button trip-price-action-secondary" href="{% url 'leads:website_enquiry' %}?trip={{ trip.pk }}">Enquire Now</a>
-        {% if has_downloadable_itinerary %}<a class="trip-itinerary-button trip-price-action-secondary" {% if can_download %}href="{{ itinerary_download_url }}"{% else %}data-get-itinerary data-booking-intent="itinerary" href="{% url 'leads:website_enquiry' %}?trip={{ trip.pk }}"{% endif %}>Download Itinerary</a>{% endif %}
+        <a class="trip-itinerary-button trip-price-action-secondary" href="{% url 'leads:website_enquiry' %}?trip={{ trip.slug|urlencode }}">Enquire Now</a>
+        {% if has_downloadable_itinerary %}<a class="trip-itinerary-button trip-price-action-secondary" {% if can_download %}href="{{ itinerary_download_url }}"{% else %}data-get-itinerary data-booking-intent="itinerary" href="{% url 'leads:website_enquiry' %}?trip={{ trip.slug|urlencode }}"{% endif %}>Download Itinerary</a>{% endif %}
       </div>
     </div>
   </aside>
@@ -61,7 +61,7 @@
         {% if package.included %}<section class="trip-section trip-package-section" data-inclusion-carousel><div class="trip-inclusion-heading"><h2>What's included</h2><div class="trip-inclusion-controls" hidden><button type="button" data-carousel-prev aria-label="Previous inclusions" aria-controls="trip-inclusions-{{ forloop.counter }}">&#8592;</button><button type="button" data-carousel-next aria-label="Next inclusions" aria-controls="trip-inclusions-{{ forloop.counter }}">&#8594;</button></div></div>{% if detail_packages|length > 1 %}<p class="trip-package-name">{{ package.name }}</p>{% endif %}{% if package.description %}<p>{{ package.description }}</p>{% endif %}<div class="trip-inclusion-cards" id="trip-inclusions-{{ forloop.counter }}" tabindex="0" aria-label="Included items">{% for item in package.included %}<article class="trip-inclusion-card">{% with name=item.name|lower %}<i class="ti {% if 'accommodation' in name or 'stay' in name %}ti-bed{% elif 'meal' in name or 'food' in name %}ti-tools-kitchen-2{% elif 'guide' in name or 'leader' in name %}ti-users{% elif 'permit' in name %}ti-ticket{% else %}ti-circle-check{% endif %}" aria-hidden="true"></i>{% endwith %}<h3>{{ item.name }}</h3>{% if item.description %}<p>{{ item.description }}</p>{% endif %}</article>{% endfor %}</div></section>{% endif %}
         {% if package.excluded %}<section class="trip-section trip-package-section" data-inclusion-carousel><div class="trip-inclusion-heading"><h2>Not included</h2><div class="trip-inclusion-controls" hidden><button type="button" data-carousel-prev aria-label="Previous exclusions" aria-controls="trip-exclusions-{{ forloop.counter }}">&#8592;</button><button type="button" data-carousel-next aria-label="Next exclusions" aria-controls="trip-exclusions-{{ forloop.counter }}">&#8594;</button></div></div>{% if detail_packages|length > 1 %}<p class="trip-package-name">{{ package.name }}</p>{% endif %}<ul class="trip-inclusion-cards trip-exclusion-cards" id="trip-exclusions-{{ forloop.counter }}" tabindex="0" aria-label="Excluded items">{% for item in package.excluded %}<li class="trip-inclusion-card trip-exclusion-card"><i class="ti ti-x" aria-hidden="true"></i><h3>{{ item.name }}</h3>{% if item.description %}<p>{{ item.description }}</p>{% endif %}</li>{% endfor %}</ul></section>{% endif %}
       {% empty %}<section class="trip-section trip-package-section"><h2>What's included</h2><div class="trip-detail-empty">Inclusions will be confirmed by our team.</div></section><section class="trip-section trip-package-section"><h2>Not included</h2><p class="trip-detail-muted">Exclusions will be confirmed by our team.</p></section>{% endfor %}
-      {% if public_route_days or trip.itinerary.description or has_downloadable_itinerary %}<section class="trip-section trip-itinerary-new"><div class="trip-itinerary-heading"><h2>Tour Plan / Itinerary</h2>{% if has_downloadable_itinerary and trip.status == 'published' %}<a class="trip-itinerary-button" {% if can_download %}href="{{ itinerary_download_url }}"{% else %}data-get-itinerary data-booking-intent="itinerary" href="{% url 'leads:website_enquiry' %}?trip={{ trip.pk }}"{% endif %}>Download Itinerary</a>{% endif %}</div>
+      {% if public_route_days or trip.itinerary.description or has_downloadable_itinerary %}<section class="trip-section trip-itinerary-new"><div class="trip-itinerary-heading"><h2>Tour Plan / Itinerary</h2>{% if has_downloadable_itinerary and trip.status == 'published' %}<a class="trip-itinerary-button" {% if can_download %}href="{{ itinerary_download_url }}"{% else %}data-get-itinerary data-booking-intent="itinerary" href="{% url 'leads:website_enquiry' %}?trip={{ trip.slug|urlencode }}"{% endif %}>Download Itinerary</a>{% endif %}</div>
         {% if public_route_days %}<div class="trip-timeline">{% for day in public_route_days %}<details class="trip-day" {% if forloop.first %}open{% endif %}><summary class="trip-day-summary"><span class="trip-day-marker" aria-hidden="true"></span><span class="trip-day-heading"><span class="trip-day-number">Day {{ forloop.counter }}</span><span class="trip-day-title">{{ day.title }}</span></span><span class="trip-day-chevron" aria-hidden="true"></span></summary><div class="trip-day-content">{{ day.description|linebreaks }}</div></details>{% endfor %}</div>{% else %}{% if trip.itinerary.description %}<div class="trip-itinerary-summary">{{ trip.itinerary.description|linebreaks }}</div>{% endif %}<p class="trip-detail-muted">Contact us for the detailed day-by-day itinerary.</p>{% endif %}
       </section>{% endif %}
     </div>
@@ -78,11 +78,11 @@
           {% endif %}
           <div class="trip-price-divider"></div>
           {% if has_downloadable_itinerary %}<p class="trip-price-note">Get the full itinerary for your trip.</p>{% endif %}
-          <a class="trip-itinerary-button trip-price-action" data-get-itinerary data-booking-intent="booking" href="{% url 'leads:website_enquiry' %}?trip={{ trip.pk }}">Book Now</a>
+          <a class="trip-itinerary-button trip-price-action" data-get-itinerary data-booking-intent="booking" href="{% url 'leads:website_enquiry' %}?trip={{ trip.slug|urlencode }}">Book Now</a>
           <div class="trip-secondary-actions">
-            <a class="trip-itinerary-button trip-price-action-secondary" href="{% url 'leads:website_enquiry' %}?trip={{ trip.pk }}">Enquire Now</a>
+            <a class="trip-itinerary-button trip-price-action-secondary" href="{% url 'leads:website_enquiry' %}?trip={{ trip.slug|urlencode }}">Enquire Now</a>
             {% if has_downloadable_itinerary %}
-              <a class="trip-itinerary-button trip-price-action-secondary" {% if can_download %}href="{{ itinerary_download_url }}"{% else %}data-get-itinerary data-booking-intent="itinerary" href="{% url 'leads:website_enquiry' %}?trip={{ trip.pk }}"{% endif %}>Download Itinerary</a>
+              <a class="trip-itinerary-button trip-price-action-secondary" {% if can_download %}href="{{ itinerary_download_url }}"{% else %}data-get-itinerary data-booking-intent="itinerary" href="{% url 'leads:website_enquiry' %}?trip={{ trip.slug|urlencode }}"{% endif %}>Download Itinerary</a>
             {% endif %}
           </div>
         </section>
@@ -97,7 +97,7 @@
                     <small>From {{ departure.joining_point }}</small>
                     <time datetime="{{ departure.date }}">{{ departure.label }}</time>
                   </div>
-                  <a class="trip-departure-book" data-get-itinerary data-booking-intent="booking" data-book-schedule="{{ departure.id }}" data-book-joining-point="{{ departure.joining_point }}" data-book-month="{{ departure.date|slice:':7' }}" href="{% url 'leads:website_enquiry' %}?trip={{ trip.pk }}&amp;preferred_schedule={{ departure.id }}">Book</a>
+                  <a class="trip-departure-book" data-get-itinerary data-booking-intent="booking" data-book-schedule="{{ departure.id }}" data-book-joining-point="{{ departure.joining_point }}" data-book-month="{{ departure.date|slice:':7' }}" href="{% url 'leads:website_enquiry' %}?trip={{ trip.slug|urlencode }}&amp;preferred_schedule={{ departure.id }}">Book</a>
                 </div>
               {% endfor %}
             </div>

@@ -107,13 +107,24 @@ class WebsiteEnquiryView(FormView):
         link = self.get_attribution()
         if link:
             return link.trip
-        trip_id = self.request.GET.get("trip", "")
-        if not trip_id:
+        trip_value = self.request.GET.get("trip", "")
+        if not trip_value:
             return None
         try:
-            return Trip.objects.filter(pk=trip_id, status="published").first()
+            lookup = {"pk": trip_value} if trip_value.isdigit() else {"slug": trip_value}
+            return Trip.objects.filter(**lookup, status="published").first()
         except (TypeError, ValueError, ValidationError):
             return None
+
+    def get(self, request, *args, **kwargs):
+        # Keep previously shared numeric links working and preserve campaign parameters.
+        if request.GET.get("trip", "").isdigit() and "ref" not in request.GET:
+            trip = self.get_selected_trip()
+            if trip and not trip.slug.isdigit():
+                query = request.GET.copy()
+                query["trip"] = trip.slug
+                return redirect(reverse("leads:website_enquiry", query=query))
+        return super().get(request, *args, **kwargs)
 
     def get_initial(self):
         initial = super().get_initial()
